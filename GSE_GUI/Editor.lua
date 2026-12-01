@@ -1952,8 +1952,7 @@ function GSE.ResetAllSequenceActionIcons()
 end
 
 -- Slash commands previously defined here (/gsespelliconreset,
--- /gseiconscan, /gsesaveallsequences, /gsesavelayoutx/y,
--- /gseapplylayoutx/y, /gseresettracker) were moved to
+-- /gseiconscan, /gsesaveallsequences) were moved to
 -- GSE_Utils/SlashCommands.lua so all GSE native slash commands live
 -- together. The handlers still reach back into Editor.lua-owned
 -- functions (GSE.ResetAllSequenceActionIcons, GSE.ScanSequenceActionIcons,
@@ -2163,10 +2162,10 @@ end
 -- Two settings, each its own (Options, Windows & Layout; Timothy,
 -- 2026-11-24). Show the Full Tree (GSEOptions.EditorFullTree): the tree is
 -- whole, as it was before the tabs, and a tab opens its part of it rather
--- than cutting the tree down to it. On unless turned off: an install from
--- before the tabs keeps the tree it had, and only a new install starts with
--- it off (GSE/API/InitialOptions.lua). Hide the Editor's Tabs
--- (GSEOptions.HideEditorTabs): the tabs go, and nothing else -- but with no
+-- than cutting the tree down to it. On unless turned off, for a new install
+-- (GSE/API/InitialOptions.lua) and one from before the tabs alike (Timothy,
+-- 2026-12-01). Hide the Editor's Tabs (GSEOptions.HideEditorTabs): off
+-- unless turned on. The tabs go, and nothing else -- but with no
 -- tab to turn it by, a tree cut down to one part would be all there is, so
 -- the tree is whole then too, and has its Import row.
 --
@@ -2199,8 +2198,8 @@ function GSE.GUI.EditorTabsHidden()
 end
 
 --- Whether the tree is whole -- every tab's part in it -- not cut down to
---- the open tab: unless turned off (never chosen is an install from before
---- the tabs: whole), or the tabs are off and nothing could turn it.
+--- the open tab: unless turned off (never chosen is whole), or the tabs
+--- are off and nothing could turn it.
 function GSE.GUI.EditorTreeWhole()
     return (GSEOptions ~= nil and GSEOptions.EditorFullTree ~= false) or GSE.GUI.EditorTabsHidden()
 end
@@ -8419,11 +8418,11 @@ function GSE.CreateEditor()
     end
 
     -- Whether an update for ref (an id or a name) is about what is open here.
-    -- A macro is never matched: it writes every change as it is made, so its
-    -- updates arrive in bursts, and the pending-save check in
-    -- remoteSequenceUpdated already says "Saved" for the first and stays quiet
-    -- for the rest. Matched here, each after the first would read "modified in
-    -- other window". (A method, not a local: CreateEditor is long enough that
+    -- A macro is never matched: GSE rewrites managed macros itself (ManageMacros
+    -- on a spec or talent change), which would read as "modified in other
+    -- window". Its Save says "Save pending for <name>", and the pending-save
+    -- check in remoteSequenceUpdated says "Saved" when that update comes back.
+    -- (A method, not a local: CreateEditor is long enough that
     -- Lua 5.1's limit of 200 locals per function is worth staying clear of.)
     function editframe:ShowsElement(ref, seqName)
         if self.ElementKind == "macro" then return false end
@@ -8881,7 +8880,6 @@ function GSE.ShowKeyBindings(existing)
     editor.ManageTree()
     -- Down to the class node, wherever the tree's grouping puts Bindings.
     GSE.GUI.ExpandBindingsPath(editor, GSE.GUI.BindingsPath("AO"))
-    if GSE.KeybindingsEnabled() then GSE.GUI.ExpandBindingsPath(editor, GSE.GUI.BindingsPath("KB")) end
     SelectLastAreaNode(editor, "KEYBINDINGS")
     SetSequenceEditorOpenPreference(true, "keybindings")
     editor:Show()

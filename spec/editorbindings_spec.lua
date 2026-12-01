@@ -3,9 +3,8 @@
 -- which Larry's change of 2026-11-20 had made the only way.
 --
 -- Bindings is a tab of the Editor with a tree of its own (editortabs_spec):
--- Button Bindings, and a Keybindings section. Where GSE still binds keys to
--- sequences itself that section has its spec pages; it does not on any client
--- now, and there the section is left out of the tree (Larry, 2026-11-24).
+-- Button Bindings alone. GSE binds no keys to sequences itself on any
+-- client, so there is no Keybindings section in the tree (Larry, 2026-11-24).
 -- The keybind guide it showed, a picture of the steps (GSE_Help;
 -- helpkeybindguide_spec), is the help page: a ? beside the Bindings tab and
 -- on the Button Bindings page (editortabs_spec).
@@ -34,9 +33,10 @@ describe("the editor's Bindings area", function()
     local build = body(keybind, "local function buildKeybindMenu()", "\nend\n")
     assert.is_nil(build:find("table.remove(tree, 1)", 1, true), "Button Bindings is taken out")
     assert.is_nil(build:find("return nil", 1, true), "no Bindings area")
-    assert.truthy(build:find("    if not GSE.KeybindingsEnabled() then table.remove(tree, 2) end\n", 1, true),
-      "no Keybindings section, with the help or without")
+    assert.is_nil(build:find('value = "KB"', 1, true), "no Keybindings section, with the help or without")
+    assert.is_nil(build:find("table.remove(tree, 2)", 1, true), "a section built to be taken out")
     assert.is_nil(build:find("HelpEnabled", 1, true), "the guide is not a row of the tree")
+    assert.is_nil(build:find("SetBinding", 1, true), "GSE binds and unbinds no keys")
   end)
 
   it("asks whether GSE's help is turned on without loading it", function()
@@ -68,11 +68,15 @@ describe("the editor's Bindings area", function()
   end)
 
   it("binds no keys itself on any client, so no client has the Keybindings pages", function()
-    local init = readSource("GSE/API/Init.lua")
-    assert.truthy(init:find("\nGSE.DirectKeybindsRetired = true\n", 1, true))
-    assert.is_nil(init:find("120107", 1, true), "retired by client version again")
-    local enabled = body(readSource("GSE/API/CharacterFunctions.lua"), "function GSE.KeybindingsEnabled()", "\nend\n")
-    assert.truthy(enabled:find("return not GSE.DirectKeybindsRetired and not GSE.ActionBarEnabled()", 1, true))
+    for _, path in ipairs({ "GSE/API/Init.lua", "GSE/API/CharacterFunctions.lua", "GSE/API/Events.lua",
+      "GSE/API/Storage.lua", "GSE_GUI/Editor_Keybind.lua", "GSE_GUI/Editor_Tree.lua", "GSE_GUI/Editor.lua",
+      "GSE_Utils/Utils.lua" }) do
+      local src = readSource(path)
+      assert.is_nil(src:find("DirectKeybindsRetired", 1, true), path .. " still asks whether keybinds are retired")
+      assert.is_nil(src:find("KeybindingsEnabled", 1, true), path .. " still asks whether GSE binds keys")
+      assert.is_nil(src:find("SetBindingClick(", 1, true), path .. " binds a key to a sequence")
+    end
+    assert.is_nil(readSource("GSE/API/Events.lua"):find("GSE.GameMode == 5", 1, true), "MoP's override layer")
     local notes = readSource("GSE/Localization/ModL_enUS.lua")
     assert.is_nil(notes:find("your GSE keybinds still work", 1, true), "What's New says some clients keep them")
   end)
@@ -116,13 +120,14 @@ describe("the editor's Bindings area", function()
 
   it("opens Button Bindings where GSE binds no keys, the guide no longer a section of the tree", function()
     local click = body(tree, "local function onClick_KEYBINDINGS(editframe, container, group, unique)", "\nend\n")
-    assert.is_nil(click:find("if not GSE.KeybindingsEnabled() then return end", 1, true), "no page at all")
-    local gate = assert(click:find('if not GSE.KeybindingsEnabled() and (#unique == 1 or unique[2] == "KB") then', 1, true))
+    local gate = assert(click:find('if #unique == 1 or unique[2] == "KB" then', 1, true))
     assert.is_nil(click:find("DrawKeybindGuide", 1, true), "the guide is the help page (Larry, 2026-11-24)")
     local page = assert(click:find('SelectByValue(GSE.GUI.BindingsPath("AO", GSE.CurrentSpecKey()))', gate, true),
       "the Bindings node, and a keybind page from a past session, land on Button Bindings")
     assert.is_true(page < assert(click:find('if #unique == 2 or #unique == 3', 1, true)))
     assert.truthy(click:find('editframe.showKeybind(nil, nil, specialization, loadout, "AO", rc)', 1, true))
+    assert.is_nil(click:find('"KB", rc)', 1, true), "a keybind page")
+    assert.is_nil(click:find("showKeybindChooser", 1, true), "the chooser between two areas")
   end)
 
   -- Larry, 2026-11-24: "make these Buttons again - they need to be small
