@@ -227,6 +227,32 @@ describe("the Editor's Bugs page", function()
       assert.truthy(bugs:find('outer:SetCallback("OnRelease", function() openPages[outer] = nil end)', 1, true))
     end)
 
+    -- Options > Tools & Diagnostics > Show the Bugs Tab (Larry, 2026-12-01).
+    it("can be turned off in the Options, and is on where it was never chosen", function()
+      local s = assert(editor:find("function GSE.GUI.BugsTabHidden()", 1, true))
+      local _, e = editor:find("\nend\n", s, true)
+      local env = setmetatable({ GSE = { GUI = {} } }, { __index = _G })
+      local chunk = assert(loadstring(editor:sub(s, assert(e)) .. "\nreturn GSE.GUI.BugsTabHidden"))
+      setfenv(chunk, env)
+      local hidden = chunk()
+      assert.is_false(hidden())
+      env.GSEOptions = {}
+      assert.is_false(hidden())
+      env.GSEOptions.HideBugsTab = true
+      assert.is_true(hidden())
+      assert.truthy(editor:find('button:SetShown(not hidden and not (noBugs and key == "bugs"))', 1, true))
+
+      local options = readSource("GSE_Options/Options.lua")
+      local row = assert(options:find('"gseShowBugsTab"', 1, true))
+      local before = options:sub(row - 500, row)
+      assert.truthy(before:find("GSEOptions.HideBugsTab ~= true", 1, true))
+      assert.truthy(before:find("GSEOptions.HideBugsTab = (not value) and true or nil", 1, true))
+      assert.truthy(before:find("GSE.GUI.RefreshEditorTabsHidden()", 1, true))
+      assert.truthy(readSource("GSE/API/InitialOptions.lua"):find("GSEOptions.HideBugsTab = nil", 1, true))
+      local enUS = readSource("GSE/Localization/ModL_enUS.lua")
+      assert.truthy(enUS:find('L["Show the Bugs Tab"] = true', 1, true))
+    end)
+
     it("gives the two places a report goes, and never calls the protected clipboard function", function()
       assert.truthy(bugs:find('"https://github.com/TimothyLuke/GSE-Advanced-Macro-Compiler/issues"', 1, true))
       assert.truthy(bugs:find('"https://discord.gg/gseunited"', 1, true))

@@ -2577,6 +2577,14 @@ do
         if classInfo and classInfo.classFile then
             classIconText = "|A:classicon-" .. classInfo.classFile:lower() .. ":16:16|a "
         end
+        -- A sequence's picture in the menu: its spec's, else its class's.
+        local function sequenceIconText(specID)
+            if specID and specID >= 15 then
+                local _, _, _, specIconID = GetSpecializationInfoByID(specID)
+                if specIconID then return "|T" .. specIconID .. ":16:16|t " end
+            end
+            return classIconText
+        end
 
         local names = {}
         local function addSequences(classID)
@@ -2726,14 +2734,7 @@ do
         local function addSequenceButtons(parent)
             parent:CreateTitle(L["GSE Sequences"])
             for _, entry in ipairs(names) do
-                local iconText = classIconText
-                local specID = entry.specID
-                if specID and specID >= 15 then
-                    local _, _, _, specIconID = GetSpecializationInfoByID(specID)
-                    if specIconID then
-                        iconText = "|T" .. specIconID .. ":16:16|t "
-                    end
-                end
+                local iconText = sequenceIconText(entry.specID)
                 local entryId = entry.id
                 if entry.disabled then
                     local element = parent:CreateButton("|cFF808080" .. iconText .. entry.name .. "|r", function() end)
@@ -2782,7 +2783,16 @@ do
                     now = now ~= nil and states[tostring(now)] and tostring(now) or "Default"
                     where = " (" .. stateLabel(now) .. ")"
                 end
-                rootDescription:CreateTitle(L["GSE"] .. ": "
+                -- With its picture, as its row in the list below has (Larry,
+                -- 2026-12-01). One that is not in the list has none.
+                local icon = ""
+                for _, entry in ipairs(names) do
+                    if tostring(entry.id) == tostring(existingSequence) then
+                        icon = sequenceIconText(entry.specID)
+                        break
+                    end
+                end
+                rootDescription:CreateTitle(L["GSE"] .. ": " .. icon
                     .. (GSE.SequenceName(existingSequence) or existingSequence) .. where)
                 if layer == "loadout" then
                     rootDescription:CreateTitle(string.format(L["From talent loadout %s"], loadoutName or ""))

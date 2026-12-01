@@ -2213,6 +2213,22 @@ local function createBlizzOptions(category, pluginOptions, colourOptions, genera
             Settings.CreateCheckbox(troubleOptions, setting, "The editor lays out each batch of blocks once rather than after every block, which makes opening a long sequence much faster. Turn this OFF only to test whether a layout problem is caused by that batching. Same as /gse layoutbatch on|off. Reopen the editor to apply.")
         end
 
+        -- The Editor's Bugs tab (GSE_GUI, Editor_Bugs.lua), on or off (Larry,
+        -- 2026-12-01). Never chosen is on. Reads positively, as the two above.
+        do
+            local layout = SettingsPanel:GetLayout(troubleOptions)
+            layout:AddInitializer(Settings.CreateElementInitializer("SettingsListSectionHeaderTemplate", {name = L["Bugs"], tooltip = L["Bugs"]}))
+        end
+        do
+            local function GetValue() return GSEOptions.HideBugsTab ~= true end
+            local function SetValue(value)
+                GSEOptions.HideBugsTab = (not value) and true or nil
+                if GSE.GUI and GSE.GUI.RefreshEditorTabsHidden then GSE.GUI.RefreshEditorTabsHidden() end
+            end
+            local setting = Settings.RegisterProxySetting(troubleOptions, "gseShowBugsTab", Settings.VarType.Boolean, L["Show the Bugs Tab"], true, GetValue, SetValue)
+            Settings.CreateCheckbox(troubleOptions, setting, L["Show the Bugs tab on the Editor's right edge. It lists the GSE errors BugSack has caught, each as a bug report ready to copy."])
+        end
+
         do
             local layout = SettingsPanel:GetLayout(troubleOptions)
             layout:AddInitializer(Settings.CreateElementInitializer("SettingsListSectionHeaderTemplate", {name = "Keypress Diagnostics", tooltip = L["Keybinding Tools"]}))

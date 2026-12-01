@@ -303,8 +303,67 @@ local function SetActiveEditor(editframe)
             p:SetFrameLevel((editframe.frame:GetFrameLevel() or 0) + 1)
         end
     end
-    syncSidePanel(editframe.treeContainer and editframe.treeContainer.navWindowFrame)
+    local tree = editframe.treeContainer and editframe.treeContainer.navWindowFrame
+    syncSidePanel(tree)
+    -- A docked tree under its window: WoW draws the two whole, in the order
+    -- they were brought forward, and the tree's edge lies over the tree's
+    -- in/out arrow, which is the window's (NativeUI.lua, windowOverTree). A
+    -- floating tree stays over the window.
+    if tree and tree:IsShown() and not tree.GSESideDetached and editframe.frame.Raise then
+        editframe.frame:Raise()
+    end
     RefreshEditorActivation()
+end
+
+-- A click anywhere in an editor's window, or in its tree, brings the two
+-- forward together (Larry, 2026-12-01: a click on the window left its tree
+-- behind WoW's Options). WoW itself brings forward only the window that was
+-- clicked, and a click on anything inside a window -- a box, a button, the
+-- pane -- never reaches the window's own OnMouseDown. So the click is heard
+-- for the whole screen, and what is under the mouse is followed up to the
+-- window it belongs to.
+local function editorUnderMouse()
+    local focus
+    if _G.GetMouseFoci then
+        focus = _G.GetMouseFoci()[1]
+    elseif _G.GetMouseFocus then
+        focus = _G.GetMouseFocus()
+    end
+    local hops = 0
+    while focus and hops < 60 do
+        if focus.IsForbidden and focus:IsForbidden() then return nil end
+        for _, editframe in ipairs(GSE.GUI.editors or {}) do
+            local tree = editframe.treeContainer and editframe.treeContainer.navWindowFrame
+            if focus == editframe.frame or (tree and focus == tree) then return editframe end
+        end
+        focus = focus.GetParent and focus:GetParent()
+        hops = hops + 1
+    end
+    return nil
+end
+do
+    local watcher = CreateFrame("Frame")
+    -- pcall: an event a client does not have is an error to register.
+    if pcall(watcher.RegisterEvent, watcher, "GLOBAL_MOUSE_DOWN") then
+        -- WoW brings the clicked window forward itself, after this event: a
+        -- click in a docked tree would leave the tree over its window and
+        -- the arrow. So the order is set now, and again in this frame's
+        -- update, which comes after WoW's.
+        local clicked
+        local function settle(self)
+            self:SetScript("OnUpdate", nil)
+            local editframe = clicked
+            clicked = nil
+            if editframe and editframe.frame:IsShown() then SetActiveEditor(editframe) end
+        end
+        watcher:SetScript("OnEvent", function(self)
+            local editframe = editorUnderMouse()
+            if not editframe then return end
+            SetActiveEditor(editframe)
+            clicked = editframe
+            self:SetScript("OnUpdate", settle)
+        end)
+    end
 end
 
 local function ShouldUseModernEditorSkin()
@@ -2197,6 +2256,11 @@ function GSE.GUI.EditorTabsHidden()
     return GSEOptions ~= nil and GSEOptions.HideEditorTabs == true
 end
 
+--- Whether the Bugs tab alone is turned off (Options > Tools & Diagnostics).
+function GSE.GUI.BugsTabHidden()
+    return GSEOptions ~= nil and GSEOptions.HideBugsTab == true
+end
+
 --- Whether the tree is whole -- every tab's part in it -- not cut down to
 --- the open tab: unless turned off (never chosen is whole), or the tabs
 --- are off and nothing could turn it.
@@ -2359,10 +2423,17 @@ local function editorTabList()
             click = function(editframe) GSE.ShowMacros(editframe) end },
         { key = "bindings", icon = Statics.Icons.Keybindings, text = L["Bindings"],
             click = function(editframe) GSE.ShowKeyBindings(editframe) end },
-        { key = "options", icon = Statics.Icons.Options, text = L["Options"],
-            click = function() GSE.OpenOptionsPanel() end },
+        -- Options is WoW's window: the Editor stays where it is (ownWindow),
+        -- and Options open already, behind it, is brought forward (Larry,
+        -- 2026-12-01). Opening, WoW layers it itself.
+        { key = "options", icon = Statics.Icons.Options, text = L["Options"], ownWindow = true,
+            click = function()
+                local panel = _G.SettingsPanel
+                local wasOpen = panel and panel.IsShown and panel:IsShown()
+                if GSE.OpenOptionsPanel() and wasOpen and panel.Raise then panel:Raise() end
+            end },
         -- GSE's own errors, each as a bug report to copy (Editor_Bugs.lua).
-        { key = "bugs", icon = Statics.Icons.Bugs, text = L["Bugs"],
+        { key = "bugs", icon = Statics.Icons.Bugs, crop = Statics.Icons.BugsCrop, text = L["Bugs"],
             click = function(editframe) GSE.GUI.OpenEditorPage(editframe, "bugs") end },
     }
 end
@@ -2370,13 +2441,16 @@ end
 -- A tab's button: an icon on the look the window has, lit while it is the
 -- open tab (SetTabChecked) or the mouse is on it. inset: how far in from the
 -- button's edges the icon sits, for one that should not fill it.
-local function newEditorTabButton(parent, iconTexture, flat, inset)
+-- crop: the part of the picture to show (left, right, top, bottom, as
+-- SetTexCoord takes them), for one with empty room around what it draws.
+local function newEditorTabButton(parent, iconTexture, flat, inset, crop)
     inset = inset or 0
     local tab = CreateFrame("Button", nil, parent, flat and "BackdropTemplate" or nil)
     tab:SetSize(EDITOR_TAB_SIZE, EDITOR_TAB_SIZE)
     tab:RegisterForClicks("LeftButtonUp")
     local icon = tab:CreateTexture(nil, "ARTWORK")
     icon:SetTexture(iconTexture)
+    if crop then icon:SetTexCoord(crop[1], crop[2], crop[3], crop[4]) end
     if flat then
         tab:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
         icon:SetPoint("TOPLEFT", 4 + inset, -4 - inset)
@@ -2418,7 +2492,7 @@ local function newEditorTabButton(parent, iconTexture, flat, inset)
 end
 
 local function createEditorTab(editframe, index, def, flat)
-    local tab = newEditorTabButton(editframe.frame, def.icon, flat)
+    local tab = newEditorTabButton(editframe.frame, def.icon, flat, nil, def.crop)
     local step = EDITOR_TAB_SIZE + (flat and 4 or EDITOR_TAB_GAP)
     tab:SetPoint("TOPLEFT", editframe.frame, "TOPRIGHT", flat and 2 or 0, EDITOR_TAB_TOP - (index - 1) * step)
     tab:SetScript("OnEnter", function(self)
@@ -2433,7 +2507,14 @@ local function createEditorTab(editframe, index, def, flat)
         self:PaintTab()
         GameTooltip:Hide()
     end)
-    tab:SetScript("OnClick", function() def.click(editframe) end)
+    tab:SetScript("OnClick", function()
+        -- A click on a tab brings the window forward and not the tree beside
+        -- it, a window of its own, which was left behind WoW's Options
+        -- (Larry, 2026-12-01): both come, as for a click on the window. Not
+        -- for a tab that opens a window of its own over this one.
+        if not def.ownWindow then SetActiveEditor(editframe) end
+        def.click(editframe)
+    end)
     return tab
 end
 
@@ -2515,13 +2596,18 @@ end
 function GSE.GUI.ApplyEditorTabsHidden(editframe)
     if not (editframe and editframe.tabButtons) then return end
     local hidden = GSE.GUI.EditorTabsHidden()
-    for _, button in pairs(editframe.tabButtons) do button:SetShown(not hidden) end
+    -- The Bugs tab has a setting of its own. It is the last tab: no gap.
+    local noBugs = GSE.GUI.BugsTabHidden()
+    for key, button in pairs(editframe.tabButtons) do
+        button:SetShown(not hidden and not (noBugs and key == "bugs"))
+    end
     editframe.frame:SetClampRectInsets(10, hidden and 0 or (editframe.tabRoom or 0), 0, 0)
 end
 
---- Either setting changed (Show the Full Tree, Hide the Editor's Tabs): every
---- editor's tabs show or hide, and its tree is built again, whole or for its
---- tab. An Import page left open gives way to the tree.
+--- A setting changed (Show the Full Tree, Hide the Editor's Tabs, Show the
+--- Bugs Tab): every editor's tabs show or hide, and its tree is built again,
+--- whole or for its tab. An Import or Bugs page left open gives way to the
+--- tree.
 function GSE.GUI.RefreshEditorTabsHidden()
     for _, editframe in ipairs(GSE.GUI.editors or {}) do
         GSE.GUI.ApplyEditorTabsHidden(editframe)

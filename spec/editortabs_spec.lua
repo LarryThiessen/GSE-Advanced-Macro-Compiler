@@ -261,19 +261,27 @@ describe("the Editor's tabs", function()
     local apply = assert(editor:match("\nfunction GSE%.GUI%.ApplyEditorTabsHidden%(editframe%)\n(.-)\nend\n"), "ApplyEditorTabsHidden not found")
     local options = {}
     local GSE = { GUI = {} }
+    local bugsFn = assert(editor:match("\nfunction GSE%.GUI%.BugsTabHidden%(%)\n(.-)\nend\n"), "BugsTabHidden not found")
     GSE.GUI.EditorTabsHidden = assert(compile("local GSEOptions = ...\nreturn function()\n" .. hiddenFn .. "\nend"))(options)
+    GSE.GUI.BugsTabHidden = assert(compile("local GSEOptions = ...\nreturn function()\n" .. bugsFn .. "\nend"))(options)
     local run = assert(compile("local GSE = ...\nreturn function(editframe)\n" .. apply .. "\nend"))(GSE)
     local shown, insets = {}, nil
     local w = { tabRoom = 36, tabButtons = {}, frame = { SetClampRectInsets = function(_, l, r) insets = { l, r } end } }
-    for _, key in ipairs({ "sequences", "bindings" }) do
+    for _, key in ipairs({ "sequences", "bindings", "bugs" }) do
       w.tabButtons[key] = { SetShown = function(_, on) shown[key] = on end }
     end
     run(w)
-    assert.are.same({ sequences = true, bindings = true }, shown, "never chosen: the tabs show")
+    assert.are.same({ sequences = true, bindings = true, bugs = true }, shown, "never chosen: the tabs show")
     assert.are.same({ 10, 36 }, insets)
+    -- The Bugs tab alone, by its own setting (Larry, 2026-12-01).
+    options.HideBugsTab = true
+    run(w)
+    assert.are.same({ sequences = true, bindings = true, bugs = false }, shown)
+    assert.are.same({ 10, 36 }, insets)
+    options.HideBugsTab = nil
     options.HideEditorTabs = true
     run(w)
-    assert.are.same({ sequences = false, bindings = false }, shown)
+    assert.are.same({ sequences = false, bindings = false, bugs = false }, shown)
     assert.are.same({ 10, 0 }, insets)
     assert.truthy(editor:find("    editframe.tabRoom = room\n    GSE.GUI.ApplyEditorTabsHidden(editframe)\nend\n", 1, true), "as the tabs are made")
     local options_lua = readSource("GSE_Options/Options.lua")
@@ -732,7 +740,23 @@ describe("the Editor's tabs", function()
   end)
 
   it("draws the Native tab from the spellbook side tab's own sizes and art", function()
-    local make = assert(editor:match("\nlocal function newEditorTabButton%(parent, iconTexture, flat, inset%)\n(.-)\nend\n"))
+    local make = assert(editor:match("\nlocal function newEditorTabButton%(parent, iconTexture, flat, inset, crop%)\n(.-)\nend\n"))
+    -- A click on a tab left the tree behind WoW's Options (Larry, 2026-12-01).
+    assert.truthy(editor:find("        if not def.ownWindow then SetActiveEditor(editframe) end\n        def.click(editframe)\n", 1, true),
+      "a tab's click brings the window and its tree forward")
+    -- Options is WoW's window: open already, behind the Editor, the tab
+    -- brings it forward, and the Editor is not raised over it (Larry, same day).
+    local list = assert(editor:match("\nlocal function editorTabList%(%)\n(.-)\nend\n"))
+    assert.truthy(list:find('key = "options", icon = Statics.Icons.Options, text = L["Options"], ownWindow = true,', 1, true))
+    assert.truthy(list:find("if GSE.OpenOptionsPanel() and wasOpen and panel.Raise then panel:Raise() end", 1, true))
+    local _, own = list:gsub("ownWindow = true", "")
+    assert.are.equal(1, own, "the Options tab alone")
+    -- A picture with empty room around what it draws is cut to it (the Bugs
+    -- tab's bug was smaller than the other tabs' pictures; Larry, 2026-12-01).
+    assert.truthy(make:find("if crop then icon:SetTexCoord(crop[1], crop[2], crop[3], crop[4]) end", 1, true))
+    assert.truthy(editor:find("newEditorTabButton(editframe.frame, def.icon, flat, nil, def.crop)", 1, true))
+    assert.truthy(editor:find('key = "bugs", icon = Statics.Icons.Bugs, crop = Statics.Icons.BugsCrop,', 1, true))
+    assert.truthy(readSource("GSE/API/Statics.lua"):find("Statics.Icons.BugsCrop = { 0.16, 0.81, 0.16, 0.81 }", 1, true))
     assert.truthy(editor:find("local EDITOR_TAB_SIZE = 32 ", 1, true))
     assert.truthy(editor:find("local EDITOR_TAB_GAP = 12 ", 1, true), "closer than the spellbook's 17")
     assert.truthy(make:find('back:SetTexture("Interface\\\\SpellBook\\\\SpellBook-SkillLineTab")', 1, true))
@@ -740,5 +764,108 @@ describe("the Editor's tabs", function()
     assert.truthy(make:find('back:SetPoint("TOPLEFT", -3, 11)', 1, true))
     assert.truthy(make:find('tab:SetHighlightTexture("Interface\\\\Buttons\\\\ButtonHilight-Square", "ADD")', 1, true))
     assert.truthy(make:find('checked:SetTexture("Interface\\\\Buttons\\\\CheckButtonHilight")', 1, true))
+  end)
+
+  -- "when clicking on the main gse window it should pull the left tree
+  -- forward like anything else" (Larry, 2026-12-01): a click on anything
+  -- inside the window brought the window forward and left its tree behind.
+  it("finds the editor a click landed in, from whatever is under the mouse", function()
+    local body = assert(editor:match("\nlocal function editorUnderMouse%(%)\n(.-)\nend\n"), "editorUnderMouse not found")
+    local function frame(parent, forbidden)
+      return { GetParent = function() return parent end, IsForbidden = function() return forbidden == true end }
+    end
+    local window, tree = frame(nil), frame(nil)
+    local editframe = { frame = window, treeContainer = { navWindowFrame = tree } }
+    local other = frame(nil)
+    local under
+    local env = setmetatable({
+      GSE = { GUI = { editors = { editframe } } },
+      _G = { GetMouseFoci = function() return { under } end },
+    }, { __index = _G })
+    local find = assert(compile("return function()\n" .. body .. "\nend"))
+    setfenv(find, env)
+    find = find()
+    under = frame(frame(frame(window)))
+    assert.are.equal(editframe, find(), "a box three deep in the window")
+    under = window
+    assert.are.equal(editframe, find(), "the window itself")
+    under = frame(tree)
+    assert.are.equal(editframe, find(), "a row of its tree")
+    under = frame(other)
+    assert.is_nil(find(), "another window lying over it")
+    under = frame(window, true)
+    assert.is_nil(find(), "a frame GSE may not read")
+    under = nil
+    assert.is_nil(find(), "nothing under the mouse")
+    env._G = { GetMouseFocus = function() return frame(window) end }
+    assert.are.equal(editframe, find(), "a client with the older call")
+    assert.truthy(editor:find('if pcall(watcher.RegisterEvent, watcher, "GLOBAL_MOUSE_DOWN") then\n', 1, true))
+    -- Now, and again in the frame's update: WoW brings the clicked window
+    -- forward itself after the event, which left a clicked tree over its
+    -- window and the arrow.
+    assert.truthy(editor:find("            SetActiveEditor(editframe)\n"
+      .. "            clicked = editframe\n"
+      .. '            self:SetScript("OnUpdate", settle)\n', 1, true))
+    assert.truthy(editor:find('            self:SetScript("OnUpdate", nil)\n'
+      .. "            local editframe = clicked\n"
+      .. "            clicked = nil\n"
+      .. "            if editframe and editframe.frame:IsShown() then SetActiveEditor(editframe) end\n", 1, true))
+  end)
+
+  -- The tree's in/out arrow was a strata above its window, and showed through
+  -- WoW's Options lying over the Editor (Larry, 2026-12-01). It is the
+  -- window's child in the window's strata. WoW draws each window whole, in
+  -- the order they were brought forward (measured in game the same day: the
+  -- frame levels read the same with the arrow hidden under the tree's edge
+  -- and with it showing), so a docked tree is brought forward under its
+  -- window, and a floating one over it as it was.
+  it("keeps the tree's arrow in its window, and the docked tree under that window", function()
+    local native = readSource("GSE_GUI/NativeUI.lua")
+    local body = assert(native:match("\n    local function windowOverTree%(%)\n(.-)\n    end\n"), "windowOverTree not found")
+    local raised = {}
+    local nav = { shown = true, winShown = true }
+    local navWindow = {
+      IsShown = function() return nav.shown end,
+      Raise = function() raised[#raised + 1] = "tree" end,
+    }
+    local win = {
+      IsShown = function() return nav.winShown end,
+      Raise = function() raised[#raised + 1] = "window" end,
+    }
+    local run = assert(compile("local navWindow, getEditorFrame, frame = ...\nreturn function()\n" .. body .. "\nend"))(
+      navWindow, function() return win end, nil)
+    run()
+    assert.are.same({ "tree", "window" }, raised, "docked: the window is brought forward last")
+    raised = {}
+    navWindow.GSESideDetached = true
+    run()
+    assert.are.same({}, raised, "floating: left as it is, over the window")
+    navWindow.GSESideDetached = false
+    nav.shown = false
+    run()
+    assert.are.same({}, raised, "the tree hidden")
+    nav.shown, nav.winShown = true, false
+    run()
+    assert.are.same({}, raised, "the window hidden")
+
+    assert.is_nil(native:find("STRATA_ABOVE", 1, true), "no strata above the window's")
+    local sync = assert(native:match("\n    local function syncChevronStrata%(%)\n(.-)\n    end\n"))
+    assert.truthy(sync:find("chevronFrame:SetParent(win)", 1, true))
+    assert.truthy(sync:find("chevronFrame:SetFrameStrata(s)", 1, true))
+    assert.is_nil(sync:find("SetParent(UIParent)", 1, true))
+    -- When: the tree opened by its arrow (now, and once it is up), and shown
+    -- by anything else.
+    assert.truthy(native:find("        windowOverTree()\n        C_Timer.After(0, windowOverTree)\n", 1, true))
+    assert.truthy(native:find('    navWindow:HookScript("OnShow", function()\n'
+      .. "        syncChevronStrata()\n"
+      .. "        windowOverTree()\n", 1, true))
+    -- The tree stays a window that comes forward, docked too: turned off for
+    -- a docked tree, a click on the main window left the tree behind WoW's
+    -- Options (Larry, 2026-12-01).
+    assert.is_nil(native:find("navWindow:SetToplevel(false)", 1, true))
+    assert.is_nil(native:find("navWindow:SetToplevel(navWindow.GSESideDetached", 1, true))
+    -- A click, or a tab: the window last, over a docked tree.
+    assert.truthy(editor:find("    if tree and tree:IsShown() and not tree.GSESideDetached and editframe.frame.Raise then\n"
+      .. "        editframe.frame:Raise()\n", 1, true))
   end)
 end)

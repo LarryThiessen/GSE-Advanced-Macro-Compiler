@@ -636,6 +636,12 @@ Statics.Icons.Help = "Interface\\Icons\\INV_Misc_QuestionMark"
 -- Blizzard's own bug, from its Help window, on every client (its PTR feedback
 -- window uses it on each).
 Statics.Icons.Bugs = "Interface\\HelpFrame\\HelpIcon-Bug"
+-- The bug is the middle of that picture, with empty room around it: drawn
+-- whole on a tab it was 21 of the tab's 36 wide and 18 of its 35 tall, from
+-- 0.19 to 0.78 across and 0.23 to 0.74 down (measured on Larry's screen,
+-- 2026-12-01). This square part of it puts the bug at nine tenths of the
+-- tab's width, as the other tabs' pictures are (left, right, top, bottom).
+Statics.Icons.BugsCrop = { 0.16, 0.81, 0.16, 0.81 }
 Statics.Icons.Close = "Interface\\Addons\\GSE_GUI\\Assets\\close.png"
 Statics.Icons.Logo = "Interface\\Addons\\GSE_GUI\\Assets\\GSE-Logo.png"
 Statics.Icons.Discord = "Interface\\Addons\\GSE_GUI\\Assets\\discord.png"

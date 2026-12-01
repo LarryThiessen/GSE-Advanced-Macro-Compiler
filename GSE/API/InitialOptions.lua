@@ -117,6 +117,8 @@ function GSE.SetDefaultOptions()
     -- 2026-12-01).
     GSEOptions.EditorFullTree = true
     GSEOptions.HideEditorTabs = nil
+    -- The Bugs tab too: on, as no value is (GSE.GUI.BugsTabHidden).
+    GSEOptions.HideBugsTab = nil
     -- FocusHighlightTint: master toggle for the 10%-opacity rail-color fill
     -- on the currently-focused block. When false, only the proc-pulsed
     -- border lines remain; when true, the block's empty areas (outside the
