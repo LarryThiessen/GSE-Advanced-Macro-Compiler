@@ -616,6 +616,20 @@ describe("the Editor's tabs", function()
       assert.are.equal(655, room({}), "nothing known: the window's usual height")
     end)
 
+    -- The Editor sizes the sequence page's two boxes on every resize, by the
+    -- names it kept them under. A page is built of the same reused boxes once
+    -- they are let go, so the resize sized the page's own: measured in game
+    -- (2026-12-01), the Import page's row of buttons was set to 650, 716, 696
+    -- and 776 high with the pane at 703, 768, 748 and 829.
+    it("lets go of the sequence page's boxes when a page opens, before the page is drawn", function()
+      local s = assert(editor:find("function GSE.GUI.OpenEditorPage(editframe, page)", 1, true))
+      local body = editor:sub(s, assert(editor:find("\nend\n", s, true)))
+      local released = assert(body:find("container:ReleaseChildren()", 1, true))
+      local dropped = assert(body:find("editframe.scroller, editframe.baseContainer = nil, nil", 1, true))
+      local drawn = assert(body:find("GSE.GUI.DrawImportPage(container,", 1, true))
+      assert.is_true(released < dropped and dropped < drawn)
+    end)
+
     it("draws the import page's paste box in the Editor, leaving the Import window to the rest", function()
       local import = readSource("GSE_GUI/Import.lua")
       assert.truthy(import:find("function GSE.GUI.DrawImportPage(container, room)", 1, true))
