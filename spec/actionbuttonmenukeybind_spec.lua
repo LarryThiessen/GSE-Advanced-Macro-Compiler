@@ -476,7 +476,11 @@ describe("action button right-click menu: more than one state", function()
     assert.truthy(menu:find("local iconText = sequenceIconText(entry.specID)", 1, true), "the list rows")
     assert.truthy(menu:find("                    if tostring(entry.id) == tostring(existingSequence) then\n"
       .. "                        icon = sequenceIconText(entry.specID)", 1, true), "the title")
-    assert.truthy(menu:find('rootDescription:CreateTitle(L["GSE"] .. ": " .. icon\n', 1, true))
+    -- And no "GSE:" before it: only a GSE sequence can be there (Larry, the
+    -- same day).
+    assert.truthy(menu:find("rootDescription:CreateTitle(icon\n"
+      .. "                    .. (GSE.SequenceName(existingSequence) or existingSequence) .. where)", 1, true))
+    assert.is_nil(menu:find('CreateTitle(L["GSE"] .. ": "', 1, true))
   end)
 
   it("ticks states with boxes, keeps the last tick, and hands every ticked state on", function()

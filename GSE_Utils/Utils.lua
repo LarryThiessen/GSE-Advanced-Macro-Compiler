@@ -2776,7 +2776,7 @@ do
             if existingSequence then
                 -- gse-button holds the sequence's id; show its label.
                 -- And the state it is on here, where the button has more
-                -- than one: "GSE: Armsie (Battle Stance)".
+                -- than one: "Armsie (Battle Stance)".
                 local where = ""
                 if states then
                     local now = GSE.OverrideStateFor and GSE.OverrideStateFor(self)
@@ -2792,7 +2792,9 @@ do
                         break
                     end
                 end
-                rootDescription:CreateTitle(L["GSE"] .. ": " .. icon
+                -- No "GSE:" before it: only a GSE sequence can be on the
+                -- button from this menu (Larry, 2026-12-01).
+                rootDescription:CreateTitle(icon
                     .. (GSE.SequenceName(existingSequence) or existingSequence) .. where)
                 if layer == "loadout" then
                     rootDescription:CreateTitle(string.format(L["From talent loadout %s"], loadoutName or ""))
