@@ -2361,6 +2361,21 @@ end
 --- was tucked away while the page showed); a node picked in it turns the
 --- Editor back to that node's tab. With the tabs turned off Import is its
 --- own window, as it was before them.
+-- The height a page has in an editor's pane. GetScrollAreaHeight is the
+-- sequence page's measure of it (Editor_Tree.lua) and is not there until a
+-- sequence, variable or macro page has been drawn: straight after a reload
+-- onto the Import tab there was none, the page was told it had no room, and
+-- its paste box was as small as it goes and stayed so through every resize
+-- (Larry, 2026-12-01). So the pane is read here the same way.
+local function editorPageRoom(editframe)
+    if editframe.GetScrollAreaHeight then return editframe.GetScrollAreaHeight() end
+    local tree = editframe.treeContainer
+    local pane = tree and (tree.content or tree.frame)
+    local height = pane and pane.GetHeight and pane:GetHeight()
+    if height and height > 100 then return math.max(80, height - 20) end
+    return math.max(80, (editframe.Height or 760) - 105)
+end
+
 function GSE.GUI.OpenEditorPage(editframe, page)
     if not (editframe and (page == "import" or page == "help" or page == "bugs")) then return end
     if page == "import" and GSE.GUI.EditorTabsHidden() then return GSE.ShowImport() end
@@ -2391,10 +2406,10 @@ function GSE.GUI.OpenEditorPage(editframe, page)
             click = function() GSE.ShowKeyBindings(editframe) end })
     elseif page == "bugs" then
         editframe:SetTitle("GSE: " .. L["Bugs"])
-        editframe.fitPage = GSE.GUI.DrawBugsPage(container, editframe.GetScrollAreaHeight and editframe.GetScrollAreaHeight() or 0)
+        editframe.fitPage = GSE.GUI.DrawBugsPage(container, editorPageRoom(editframe))
     else
         editframe:SetTitle("GSE: " .. L["Import"])
-        GSE.GUI.DrawImportPage(container, editframe.GetScrollAreaHeight and editframe.GetScrollAreaHeight() or 0)
+        editframe.fitPage = GSE.GUI.DrawImportPage(container, editorPageRoom(editframe))
     end
     editframe.loaded = true
 end
@@ -8108,10 +8123,11 @@ function GSE.CreateEditor()
         end
     end)
 
-    -- The Bugs page fits its report to the pane's new height.
+    -- A page with a fit of its own (Import, Bugs) sizes what it shows to the
+    -- pane's new height.
     local function fitEditorPage()
-        if editframe.editorPage == "bugs" and editframe.fitPage then
-            editframe.fitPage(editframe.GetScrollAreaHeight and editframe.GetScrollAreaHeight() or 0)
+        if editframe.editorPage and editframe.fitPage then
+            editframe.fitPage(editorPageRoom(editframe))
         end
     end
 
@@ -8182,8 +8198,9 @@ function GSE.CreateEditor()
                 end
             end
             if editframe.DoFooterLayout then editframe:DoFooterLayout() end
-            -- Sized by something other than a drag (which fits when it stops).
-            if not editframe.resizing then fitEditorPage() end
+            -- As the window is sized, a drag included: a page follows it as
+            -- the sequence page does (Larry, 2026-12-01).
+            fitEditorPage()
         end
     )
 
@@ -9038,7 +9055,13 @@ local function RestoreSequenceEditorIfNeeded()
         mode = "sequences"
     end
     if mode == "import" and not GSE.GUI.EditorTabsHidden() then
-        GSE.GUI.OpenEditorPage(GSE.CreateEditor(), mode)
+        local editframe = GSE.CreateEditor()
+        GSE.GUI.OpenEditorPage(editframe, mode)
+        -- A new editor's tree is filled by the tab it opens on (ShowSequences
+        -- and the like). A page fills none: after a reload on the Import tab
+        -- the tree beside it was empty until another tab was clicked (Larry,
+        -- 2026-12-01).
+        if editframe.ManageTree then editframe.ManageTree() end
     elseif mode == "import" then
         -- No Import tab to come back on: the Editor, where it was.
         GSE.ShowSequences()
