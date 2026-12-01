@@ -349,12 +349,13 @@ describe("the Editor's tabs", function()
     assert.is_nil(readSource("GSE_GUI/Editor_Macro.lua"):find("TreeShows", 1, true), "macros are not filtered")
   end)
 
-  it("has the six tabs in order, each opening its own place", function()
+  it("has the seven tabs in order, each opening its own place", function()
     local list = assert(editor:match("\nlocal function editorTabList%(%)\n(.-)\nend\n"), "editorTabList not found")
     local order = {}
     for key in list:gmatch('{ key = "(%a+)"') do order[#order + 1] = key end
     -- Under Macros (Larry, 2026-11-23); Bindings, not the guide alone (Timothy, 2026-11-24).
-    assert.are.same({ "sequences", "import", "variables", "macros", "bindings", "options" }, order)
+    -- Bugs at the bottom (Larry, 2026-11-30).
+    assert.are.same({ "sequences", "import", "variables", "macros", "bindings", "options", "bugs" }, order)
     assert.truthy(list:find('{ key = "bindings", icon = Statics.Icons.Keybindings, text = L["Bindings"],', 1, true))
     for _, call in ipairs({ "GSE.ShowSequences(editframe)", "GSE.ShowKeyBindings(editframe)",
       'GSE.GUI.OpenEditorPage(editframe, "import")', "GSE.ShowVariables(editframe)", "GSE.ShowMacros(editframe)",

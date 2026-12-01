@@ -633,6 +633,9 @@ Statics.Icons.Macros = "Interface\\Addons\\GSE_GUI\\Assets\\macro.png"
 Statics.Icons.Options = "Interface\\Addons\\GSE_GUI\\Assets\\cog.png"
 -- Blizzard's own question mark, on every client.
 Statics.Icons.Help = "Interface\\Icons\\INV_Misc_QuestionMark"
+-- Blizzard's own bug, from its Help window, on every client (its PTR feedback
+-- window uses it on each).
+Statics.Icons.Bugs = "Interface\\HelpFrame\\HelpIcon-Bug"
 Statics.Icons.Close = "Interface\\Addons\\GSE_GUI\\Assets\\close.png"
 Statics.Icons.Logo = "Interface\\Addons\\GSE_GUI\\Assets\\GSE-Logo.png"
 Statics.Icons.Discord = "Interface\\Addons\\GSE_GUI\\Assets\\discord.png"

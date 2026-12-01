@@ -40,6 +40,7 @@ Editor_Variable.lua
 Editor_Keybind.lua
 Editor_Macro.lua
 Editor_Tree.lua
+Editor_Bugs.lua
 Editor.lua
 RemoteMacroBrowser.lua
 GUIFunctions.lua
