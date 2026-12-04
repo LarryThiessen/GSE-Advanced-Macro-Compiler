@@ -27,7 +27,7 @@ L["Sequences cannot be put on action buttons in combat."] = true
 L["Only a saved sequence for this character's class can be put on an action button."] = true
 L["That action button already holds something. Clear it first, then drop the sequence on it."] = true
 L["Put on an Action Button"] = true
-L["DRAG ME!"] = true
+L["Drag\nMe"] = true
 L["Notes - Help"] = true
 L["Website or forum URL where a player can get more information or ask questions about this variable."] = true
 L["Website or forum URL where a player can get more information or ask questions about this macro."] = true
@@ -591,6 +591,7 @@ L[
 --3.0.20
 L["Sequence Compile Error"] = true
 L["If Blocks Require a variable."] = true
+L["The If block check %s failed, so its False branch is used: %s"] = true
 
 --3.0.35
 L["Default Debugger Height"] = true
