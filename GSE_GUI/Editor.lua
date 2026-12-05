@@ -500,6 +500,15 @@ local function MacroBlockFrameDepth(keyPath)
     return math.max(0, #(keyPath or {}) - 1)
 end
 
+-- An If block's True ([1]) and False ([2]) branches, each a list of blocks.
+-- One made outside the Editor can leave a branch out altogether; the Editor
+-- draws and edits both, so a missing one is given as an empty list.
+local function ensureIfBranches(action)
+    if type(action[1]) ~= "table" then action[1] = {} end
+    if type(action[2]) ~= "table" then action[2] = {} end
+    return action
+end
+
 -- Visible compiled length, matching what the runtime emits and what WoW would
 -- count once color escapes are stripped. UnEscapeString already removes both
 -- single and doubled |c..|r forms, so this is the right thing to count.
@@ -6371,6 +6380,11 @@ function GSE.CreateEditor()
                 layout3:AddChild(macroGroup)
                 pcontainer:AddChild(layout3)
             elseif action.Type == Statics.Actions.If then
+                -- An If made outside the Editor can come with a branch left
+                -- out altogether (a False with nothing in it). The compiler
+                -- takes that; here it is given the empty branch the Editor
+                -- makes itself, so it draws and blocks can be added to it.
+                ensureIfBranches(action)
                 local macroPanel = UI:Create("InlineGroup")
                 StyleEditorFrame(macroPanel, MacroBlockFrameDepth(keyPath), true, action.Type)
                 RegisterMacroBlockDragTarget(macroPanel.frame, keyPath)
@@ -8572,6 +8586,7 @@ function GSE.CreateEditor()
                 editframe.pendingSaveName = nil
                 editframe:SetStatusText(seqName .. " " .. L["Saved"])
                 editframe.save = nil
+                editframe.LoadedSequence = GSE.CloneSequence(editframe.Sequence)
                 if GSE.GUI.ResetUndo then GSE.GUI.ResetUndo(editframe) end
                 C_Timer.After(
                     5,
@@ -8579,7 +8594,7 @@ function GSE.CreateEditor()
                         editframe:SetStatusText(editframe.statusText or ("GSE: " .. GSE.VersionString))
                     end
                 )
-            else
+            elseif not GSE.GUI.AdoptRemoteSequence(editframe) then
                 editframe:SetStatusText(
                     seqName .. " " .. L["modified in other window.  This view is now behind the current sequence."]
                 )
@@ -8591,6 +8606,7 @@ function GSE.CreateEditor()
             -- next change made in another window into "Saved".
             editframe.pendingSaveName = nil
             editframe.save = nil
+            editframe.LoadedSequence = GSE.CloneSequence(editframe.Sequence)
             editframe:SetStatusText(seqName .. " " .. L["Saved"])
             if GSE.GUI.ResetUndo then GSE.GUI.ResetUndo(editframe) end
             C_Timer.After(
@@ -8987,6 +9003,9 @@ function GSE.GUILoadEditor(editor, key, recordedstring)
     -- Fill in any missing action icons for THIS sequence only, now that it is
     -- decoded and before its blocks draw -- see the note in GSE.ShowSequences.
     hydrateSequenceIcons(sequence)
+    -- What was loaded, to tell later whether anything here is unsaved
+    -- (GSE.GUI.AdoptRemoteSequence).
+    editor.LoadedSequence = GSE.CloneSequence(sequence)
     if GSE.GUI.ResetUndo then GSE.GUI.ResetUndo(editor) end
 end
 
