@@ -155,6 +155,12 @@ describe("a plugin pack's update", function()
         assert.are.equal("Old-Version 2", stored.Versions[3].Label, "it was version 2")
       end)
 
+      it("as unnamed when its name is not text", function()
+        local stored = install(labelled(7, "/cast Frostbolt"))
+        merge(sequence(1, version("/cast Ice Lance")))
+        assert.are.equal("Old-Default", stored.Versions[2].Label)
+      end)
+
       it("but not a version the update still brings", function()
         local stored = install(labelled("Single", "/cast Frostbolt"), labelled("Area", "/cast Blizzard"))
         merge(sequence(1, labelled("Single", "/cast Ice Lance"), labelled("Area", "/cast Blizzard")))

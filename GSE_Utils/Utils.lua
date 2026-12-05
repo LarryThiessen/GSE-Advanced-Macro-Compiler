@@ -321,7 +321,9 @@ function GSE.OOCPerformMergeAction(action, classid, id, newSequence, newName)
                 local old = merged.Versions[i]
                 if not kept[i] and type(old) == "table" then
                     local name = old.Label
-                    if GSE.isEmpty(name) then name = (i == 1) and L["Default"] or (L["Version"] .. " " .. i) end
+                    if type(name) ~= "string" or name == "" then
+                        name = (i == 1) and L["Default"] or (L["Version"] .. " " .. i)
+                    end
                     if name:sub(1, #OLD_TAG) ~= OLD_TAG then old.Label = OLD_TAG .. name end
                 end
             end
