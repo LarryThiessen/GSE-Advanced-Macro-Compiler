@@ -341,11 +341,18 @@ function GSE.OOCPerformMergeAction(action, classid, id, newSequence, newName)
                 end
             end
             merged.Versions = ordered
-            -- A context that names a version (Raid, Party, PvP...) goes on
-            -- naming the same one, wherever it is now.
+            -- A context that names a version (Raid, Party, PvP...). One the
+            -- update left behind is replaced by the update's version of the
+            -- same number, so the context plays what came in. Any other --
+            -- one the update still brings, or one with no version of that
+            -- number in the update -- is still the one named, wherever it is
+            -- now.
             for _, key in ipairs(GSE.GetContextVersionKeys()) do
                 local n = tonumber(merged.MetaData[key])
-                if n and movedTo[n] then merged.MetaData[key] = movedTo[n] end
+                if n and movedTo[n] then
+                    local replaced = n <= had and not kept[n] and placed[n]
+                    merged.MetaData[key] = movedTo[replaced or n]
+                end
             end
             merged.MetaData.Default = movedTo[at]
             GSE.Print(string.format(L["Extra Sequence Versions of %s have been added."], sequenceName), GNOME)

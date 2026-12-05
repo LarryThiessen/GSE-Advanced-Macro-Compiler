@@ -182,13 +182,33 @@ describe("a plugin pack's update", function()
       end)
     end)
 
-    it("keeps each context on the version it named", function()
-      local stored = install(version("/cast Frostbolt"), version("/cast Blizzard"))
-      stored.MetaData.Raid, stored.MetaData.Party = 2, 1
-      merge(sequence(1, version("/cast Ice Lance")))
-      assert.are.equal("/cast Ice Lance", stored.Versions[1].Actions[1].macro)
-      assert.are.equal("/cast Blizzard", stored.Versions[stored.MetaData.Raid].Actions[1].macro)
-      assert.are.equal("/cast Frostbolt", stored.Versions[stored.MetaData.Party].Actions[1].macro)
+    describe("with a context that names a version", function()
+      local function plays(stored, context) return stored.Versions[stored.MetaData[context]].Actions[1].macro end
+
+      it("moves it from a replaced version to the update's version of that number", function()
+        local stored = install(version("/cast Frostbolt"), version("/cast Blizzard"))
+        stored.MetaData.Party, stored.MetaData.Raid = 1, 2
+        merge(sequence(1, version("/cast Ice Lance"), version("/cast Cone of Cold")))
+        assert.are.equal("/cast Ice Lance", plays(stored, "Party"))
+        assert.are.equal("/cast Cone of Cold", plays(stored, "Raid"))
+      end)
+
+      it("keeps it on a version the update has no version of that number for", function()
+        -- Version 2 is the player's own; the update has one version.
+        local stored = install(version("/cast Frostbolt"), version("/cast Blizzard"))
+        stored.MetaData.Raid = 2
+        merge(sequence(1, version("/cast Ice Lance")))
+        assert.are.equal("/cast Blizzard", plays(stored, "Raid"))
+        assert.are.equal(3, stored.MetaData.Raid)
+      end)
+
+      it("keeps it on a version the update still brings, wherever that is now", function()
+        local stored = install(version("/cast Frostbolt"), version("/cast Blizzard"))
+        stored.MetaData.Raid = 2
+        merge(sequence(1, version("/cast Blizzard"), version("/cast Ice Lance")))
+        assert.are.equal("/cast Blizzard", plays(stored, "Raid"))
+        assert.are.equal(1, stored.MetaData.Raid)
+      end)
     end)
 
     it("does not pile up when the same update is merged again", function()
@@ -234,7 +254,7 @@ describe("a plugin pack's update", function()
       assert.are.equal("/cast Frostbolt", stored.Versions[3].Actions[1].macro)
       assert.are.equal("/cast Blizzard", stored.Versions[4].Actions[1].macro)
       assert.are.equal(1, stored.MetaData.Default)
-      assert.are.equal(4, stored.MetaData.Raid, "Raid still plays Blizzard")
+      assert.are.equal(2, stored.MetaData.Raid, "Raid plays the update's version 2")
     end)
 
     it("takes an update that names no default as running its first version", function()
