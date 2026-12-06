@@ -2780,9 +2780,7 @@ end
 local contextVersionPriority = {
     { metaKey = "Scenario",    flag = "inScenario",   valueKey = "Scenario"    },
     { metaKey = "Arena",       flag = "inArena",       valueKey = "Arena"       },
-    { metaKey = "Battleground", flag = "inBattleground", valueKey = "Battleground" },
-    -- World PvP, and what an Arena or a Battleground with no version of its
-    -- own falls back to: PVPFlag is set in both (GSE.UpdateZoneFlags).
+    { metaKey = "PVP",         flag = "inArena",       valueKey = "Arena"       }, -- PVP set + inArena ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ Arena version (original behaviour)
     { metaKey = "PVP",         flag = "PVPFlag",       valueKey = "PVP"         },
     { metaKey = "Raid",        flag = "inRaid",        valueKey = "Raid"        },
     { metaKey = "Mythic",      flag = "inMythic",      valueKey = "Mythic"      },
@@ -2814,8 +2812,8 @@ function GSE.DropUnusedContextVersions(meta)
 end
 
 --- Every MetaData key that holds a VERSION NUMBER, derived from
--- contextVersionPriority above rather than repeated. One entry per valueKey,
--- should a key ever have two entries there.
+-- contextVersionPriority above rather than repeated. PVP appears twice in
+-- that table (once routing to Arena), so dedupe on valueKey.
 local contextVersionKeys = {}
 do
     local seen = {}
@@ -2857,8 +2855,7 @@ local contextVersionDisplay = {
     { key = "MythicPlus",  section = "PVE", label = "Mythic+",          tip = "The version of this sequence to use in Mythic+ Dungeons." },
     { key = "Timewalking", section = "PVE", label = "Timewalking",      tip = "The version of this sequence to use when in time walking dungeons." },
     { key = "Raid",        section = "PVE", label = "Raid",             tip = "The version of this sequence that will be used when you enter raids." },
-    { key = "PVP",         section = "PVP", label = "World PvP",        tip = "The version of this sequence to use while flagged for PvP in the world.  Battlegrounds and Arenas use it too when they have no version of their own." },
-    { key = "Battleground", section = "PVP", label = "Battleground",    tip = "The version of this sequence to use in Battlegrounds.  If this is not specified, GSE will look for a World PvP version before the default." },
+    { key = "PVP",         section = "PVP", label = "PVP",              tip = "The version of this sequence to use in PVP." },
     { key = "Arena",       section = "PVP", label = "Arena",            tip = "The version of this sequence to use in Arenas.  If this is not specified, GSE will look for a PVP version before the default." },
 }
 

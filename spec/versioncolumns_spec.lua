@@ -67,9 +67,8 @@ describe("the Configuration page's PvE and PvP columns", function()
     -- The widest label the two columns can have and still sit side by side.
     local half = math.floor((row - GAP) / 2)
     local widestLabelThatFits = half - INDENT - 8 - MIN_DROPDOWN
-    -- "Battleground", the widest of them, is about 80 wide on screen (read
-    -- off a screenshot of the page, WoW Forever); "Specialization/Class ID",
-    -- which the columns were sized by, did not fit.
+    -- The columns' own labels are short ("Delves/Scenarios" is the longest);
+    -- "Specialization/Class ID", which the columns were sized by, did not fit.
     assert.is_true(widestLabelThatFits >= 110, "room for a label of " .. widestLabelThatFits)
     assert.is_true(2 * columnMin(widestLabelThatFits) + GAP <= row)
   end)

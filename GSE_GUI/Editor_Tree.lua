@@ -2815,7 +2815,7 @@ local function ManageTree(editframe)
             -- after remapping (mirrors the editor's OnValueChanged logic).
             seq.MetaData.Default = remapVersionIndex(seq.MetaData.Default)
             local contextKeys = {
-                "Raid", "Arena", "Battleground", "Mythic", "MythicPlus", "PVP",
+                "Raid", "Arena", "Mythic", "MythicPlus", "PVP",
                 "Heroic", "Dungeon", "Timewalking", "Party", "Scenario",
             }
             for _, k in ipairs(contextKeys) do
