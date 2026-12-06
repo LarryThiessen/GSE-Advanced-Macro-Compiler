@@ -459,31 +459,6 @@ local function actionTypeOf(action)
     return "macro"
 end
 
--- The pet's castable spellbook entries, {name, spellID}, sorted by name.
--- Modern clients (Retail, Forever) read C_SpellBook's Pet bank; Classic Era's
--- C_SpellBook has no GetSpellBookItemInfo, so it reads the book by type.
-local function getPetSpells()
-    local list = {}
-    local count = (C_SpellBook and C_SpellBook.HasPetSpells and C_SpellBook.HasPetSpells())
-        or (HasPetSpells and HasPetSpells())
-    local modern = C_SpellBook and C_SpellBook.GetSpellBookItemInfo and Enum and Enum.SpellBookSpellBank
-    local bookType = BOOKTYPE_PET or "pet"
-    for i = 1, count or 0 do
-        local name, spellID, passive
-        if modern then
-            local info = C_SpellBook.GetSpellBookItemInfo(i, Enum.SpellBookSpellBank.Pet)
-            if info then name, spellID, passive = info.name, info.spellID, info.isPassive end
-        elseif GetSpellBookItemName then
-            local _, _, id = GetSpellBookItemName(i, bookType)
-            name, spellID = (GetSpellBookItemName(i, bookType)), id
-            passive = IsPassiveSpell and IsPassiveSpell(i, bookType)
-        end
-        if name and spellID and not passive then list[#list + 1] = {name = name, spellID = spellID} end
-    end
-    table.sort(list, function(a, b) return a.name < b.name end)
-    return list
-end
-
 -- The pet bar slot holding a pet spell, by ID or by name (a command such as
 -- Attack sits there as a token naming a global).
 local function petBarSlotOf(spell)
@@ -506,13 +481,15 @@ GSE.OnEditorSpellTab = function(widget, menuOwner, apply, action)
     editBox:SetScript("OnTabPressed", function()
         MenuUtil.CreateContextMenu(editBox, function(ownerRegion, rootDescription)
             if actionTypeOf(action) == "pet" then
-                -- The pet's spellbook. On the pet bar it goes in as the slot
-                -- number (CastPetAction); off it, as its spell ID, which the
-                -- compiler casts as a spell (Larry, 2026-12-06).
+                -- The pet's spellbook, every ability by name: the field
+                -- stores its spell ID (GSE.PetActionValue), which the compiler
+                -- casts by name, on the pet bar or not. One on the bar says
+                -- which slot, "Claw (Slot#4)" (Larry, 2026-12-06).
                 rootDescription:CreateTitle(L["Pet Ability"])
-                for _, spell in ipairs(getPetSpells()) do
-                    local value = tostring(petBarSlotOf(spell) or spell.spellID)
-                    rootDescription:CreateButton(spell.name, function() apply(value) end)
+                for _, spell in ipairs(GSE.GetPetSpells()) do
+                    local slot = petBarSlotOf(spell)
+                    local label = slot and (spell.name .. " (Slot#" .. slot .. ")") or spell.name
+                    rootDescription:CreateButton(label, function() apply(spell.name) end)
                 end
             else
                 rootDescription:CreateTitle(L["Insert Spell"])
