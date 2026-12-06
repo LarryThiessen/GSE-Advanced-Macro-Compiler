@@ -807,15 +807,13 @@ describe("the Editor's tabs", function()
   it("draws the Native tab from the spellbook side tab's own sizes and art", function()
     local make = assert(editor:match("\nlocal function newEditorTabButton%(parent, iconTexture, flat, inset, crop%)\n(.-)\nend\n"))
     -- A click on a tab left the tree behind WoW's Options (Larry, 2026-12-01).
-    assert.truthy(editor:find("        if not def.ownWindow then SetActiveEditor(editframe) end\n        def.click(editframe)\n", 1, true),
+    assert.truthy(editor:find("        SetActiveEditor(editframe)\n        def.click(editframe)\n", 1, true),
       "a tab's click brings the window and its tree forward")
     -- Options is WoW's window: open already, behind the Editor, the tab
-    -- brings it forward, and the Editor is not raised over it (Larry, same day).
+    -- brings it forward (Larry, same day).
     local list = assert(editor:match("\nlocal function editorTabList%(%)\n(.-)\nend\n"))
-    assert.truthy(list:find('key = "options", icon = Statics.Icons.Options, text = L["Options"], ownWindow = true,', 1, true))
     assert.truthy(list:find("if GSE.OpenOptionsPanel() and wasOpen and panel.Raise then panel:Raise() end", 1, true))
-    local _, own = list:gsub("ownWindow = true", "")
-    assert.are.equal(1, own, "the Options tab alone")
+    assert.is_nil(list:find("ownWindow", 1, true))
     -- A picture with empty room around what it draws is cut to it (the Bugs
     -- tab's bug was smaller than the other tabs' pictures; Larry, 2026-12-01).
     assert.truthy(make:find("if crop then icon:SetTexCoord(crop[1], crop[2], crop[3], crop[4]) end", 1, true))

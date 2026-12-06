@@ -18,7 +18,7 @@ describe("the Editor's Options tab", function()
 
   it("brings WoW's Options forward when it is open already, and only then", function()
     local list = assert(editor:match("\nlocal function editorTabList%(%)\n(.-)\nend\n"), "editorTabList not found")
-    local body = assert(list:match('{ key = "options", icon = Statics%.Icons%.Options, text = L%["Options"%], ownWindow = true,\n'
+    local body = assert(list:match('{ key = "options", icon = Statics%.Icons%.Options, text = L%["Options"%],\n'
       .. "            click = function%(%)\n(.-)\n            end },"), "the Options tab's click not found")
     local raised, opens = 0, true
     local panel = {

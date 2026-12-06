@@ -2447,10 +2447,10 @@ local function editorTabList()
             click = function(editframe) GSE.ShowMacros(editframe) end },
         { key = "bindings", icon = Statics.Icons.Keybindings, text = L["Bindings"],
             click = function(editframe) GSE.ShowKeyBindings(editframe) end },
-        -- Options is WoW's window: the Editor stays where it is (ownWindow),
-        -- and Options open already, behind it, is brought forward (Larry,
-        -- 2026-12-01). Opening, WoW layers it itself.
-        { key = "options", icon = Statics.Icons.Options, text = L["Options"], ownWindow = true,
+        -- Options is WoW's window. Open already, behind the Editor, it is
+        -- brought forward (Larry, 2026-12-01): the click did nothing to see.
+        -- Opening, WoW layers it itself.
+        { key = "options", icon = Statics.Icons.Options, text = L["Options"],
             click = function()
                 local panel = _G.SettingsPanel
                 local wasOpen = panel and panel.IsShown and panel:IsShown()
@@ -2534,9 +2534,8 @@ local function createEditorTab(editframe, index, def, flat)
     tab:SetScript("OnClick", function()
         -- A click on a tab brings the window forward and not the tree beside
         -- it, a window of its own, which was left behind WoW's Options
-        -- (Larry, 2026-12-01): both come, as for a click on the window. Not
-        -- for a tab that opens a window of its own over this one.
-        if not def.ownWindow then SetActiveEditor(editframe) end
+        -- (Larry, 2026-12-01): both come, as for a click on the window.
+        SetActiveEditor(editframe)
         def.click(editframe)
     end)
     return tab

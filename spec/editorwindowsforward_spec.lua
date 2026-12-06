@@ -72,8 +72,7 @@ describe("an editor's window and its tree come forward together", function()
   end)
 
   it("brings both forward on a tab's click, and the window last over a docked tree", function()
-    -- Test branch: a tab that opens a window of its own (Options) leaves the Editor where it is.
-    assert.truthy(editor:find("        if not def.ownWindow then SetActiveEditor(editframe) end\n        def.click(editframe)\n", 1, true))
+    assert.truthy(editor:find("        SetActiveEditor(editframe)\n        def.click(editframe)\n", 1, true))
     assert.truthy(editor:find("    if tree and tree:IsShown() and not tree.GSESideDetached and editframe.frame.Raise then\n"
       .. "        editframe.frame:Raise()\n", 1, true))
   end)
