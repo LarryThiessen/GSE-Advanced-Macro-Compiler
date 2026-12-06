@@ -4441,6 +4441,9 @@ local function buildAction(action, metaData, blockPath)
                         spelllist[k] = value
                     end
                     spelllist["unit"] = nil
+                elseif k == "action" then
+                    -- A pet bar slot: WoW's CastPetAction takes a number, not "5".
+                    spelllist[k] = tonumber(value) or value
                 else
                     spelllist[k] = value
                 end
@@ -4854,7 +4857,7 @@ for k,v in ipairs(compressedspelllist) do
             if sa then
                 local a = string.sub(j, 1, sa - 1)
                 local b = string.sub(j, ea + 1)
-                if a == "spell" then
+                if a == "spell" or a == "action" then
                     local numericSpell = tonumber(b)
                     if numericSpell then b = numericSpell end
                 end
