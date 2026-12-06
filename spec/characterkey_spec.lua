@@ -95,22 +95,6 @@ describe("GetCharacterName", function()
         e = lift(env(GUID, "Sinasi", "Moodsong", nil, "Sinasi Moodsong", {}))
         assert.equals("Sinasi Moodsong", e.GSE.GetCharacterName())
     end)
-
-    -- Those saved before that keep their "@" in the store; the editors show
-    -- and save them without it.
-    it("an Author saved as Name@ is shown as Name", function()
-        local e = lift(env(GUID, "Sinasi", "Moodsong", "", "Sinasi Moodsong", {}))
-        assert.equals("Sinasi Moodsong", e.GSE.TrimAuthor("Sinasi Moodsong@"))
-        assert.equals("Bob@Argent Dawn", e.GSE.TrimAuthor("Bob@Argent Dawn"))
-        assert.equals("Bob", e.GSE.TrimAuthor("Bob"))
-        assert.is_nil(e.GSE.TrimAuthor(nil))
-        for _, path in ipairs({ "GSE_GUI/Editor_Macro.lua", "GSE_GUI/Editor_Variable.lua", "GSE_GUI/Editor_Metadata.lua" }) do
-            local fh = assert(io.open(path, "r"))
-            local src = fh:read("*a")
-            fh:close()
-            assert.truthy(src:find("MetaData.Author = GSE.TrimAuthor(", 1, true), path .. " shows the saved Author as it is")
-        end
-    end)
 end)
 
 describe("CharacterMacroBucketKey migration", function()

@@ -159,13 +159,6 @@ function GSE.GetCharacterName()
     return name .. "@" .. realm
 end
 
---- An Author saved on WoW Forever before its empty realm name was handled
--- reads "Name@". The editors show it, and save it again, as "Name".
-function GSE.TrimAuthor(author)
-    if type(author) ~= "string" then return author end
-    return (author:gsub("@$", ""))
-end
-
 --- The one identity for "this character": the player GUID.
 --
 -- Every name-based recipe the Mod used broke somewhere. UnitFullName's second
