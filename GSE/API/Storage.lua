@@ -4449,6 +4449,12 @@ local function buildAction(action, metaData, blockPath)
                 end
             end
         end
+        if spelllist.type == "pet" and type(spelllist.action) == "number"
+            and spelllist.action > (NUM_PET_ACTION_SLOTS or 10) then
+            -- Past the pet bar's slots it is a pet spell's ID, not a slot:
+            -- WoW's spell type casts it (CastSpellByID), on the bar or not.
+            spelllist.type, spelllist.spell, spelllist.action = "spell", spelllist.action, nil
+        end
         if blockPath then
             spelllist.blockPath = blockPath
         end

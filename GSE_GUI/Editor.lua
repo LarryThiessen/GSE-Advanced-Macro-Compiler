@@ -1525,9 +1525,13 @@ local function getActionAutoIcon(action)
         end
     elseif actionType == "pet" then
         -- The pet bar slot's own icon; a token slot (Attack, Follow...) names
-        -- a global holding its texture, as Blizzard's pet bar reads it.
+        -- a global holding its texture, as Blizzard's pet bar reads it. Past
+        -- the bar's slots the number is a pet spell's ID.
         local slot = tonumber(action.action)
-        if slot and GetPetActionInfo then
+        if slot and slot > (NUM_PET_ACTION_SLOTS or 10) then
+            local si = GSE.GetSpellInfo(slot)
+            return notQuestionMark(si and si.iconID)
+        elseif slot and GetPetActionInfo then
             local _, texture, isToken = GetPetActionInfo(slot)
             if isToken then texture = _G[texture] end
             return notQuestionMark(texture)
@@ -8545,7 +8549,7 @@ function GSE.CreateEditor()
             if GSE.OnEditorSpellTab then
                 GSE.OnEditorSpellTab(spellEditBox, frame, function(value)
                     spellEditBox:SetText(value)
-                end)
+                end, action)
             end
             if GSE.OnEditorMacroBlockTab then
                 GSE.OnEditorMacroBlockTab(macroEditBox, frame)

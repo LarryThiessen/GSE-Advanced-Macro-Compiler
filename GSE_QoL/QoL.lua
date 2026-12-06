@@ -446,19 +446,79 @@ filterIcons = function(f, text)
     return list
 end
 
+--- The Action block's Type, read LIVE from the action table so the menu
+--- reflects the radio buttons as they are now, not as they were when the
+--- block was drawn. Mirrors inferActionType in Editor.lua.
+local function actionTypeOf(action)
+    if type(action) ~= "table" then return "spell" end
+    if action.type and action.type ~= "" then return action.type end
+    if not GSE.isEmpty(action.toy) then return "toy" end
+    if not GSE.isEmpty(action.item) then return "item" end
+    if not GSE.isEmpty(action.pet) then return "pet" end
+    if not GSE.isEmpty(action.spell) then return "spell" end
+    return "macro"
+end
+
+-- The pet's castable spellbook entries, {name, spellID}, sorted by name.
+-- Modern clients (Retail, Forever) read C_SpellBook's Pet bank; Classic Era's
+-- C_SpellBook has no GetSpellBookItemInfo, so it reads the book by type.
+local function getPetSpells()
+    local list = {}
+    local count = (C_SpellBook and C_SpellBook.HasPetSpells and C_SpellBook.HasPetSpells())
+        or (HasPetSpells and HasPetSpells())
+    local modern = C_SpellBook and C_SpellBook.GetSpellBookItemInfo and Enum and Enum.SpellBookSpellBank
+    local bookType = BOOKTYPE_PET or "pet"
+    for i = 1, count or 0 do
+        local name, spellID, passive
+        if modern then
+            local info = C_SpellBook.GetSpellBookItemInfo(i, Enum.SpellBookSpellBank.Pet)
+            if info then name, spellID, passive = info.name, info.spellID, info.isPassive end
+        elseif GetSpellBookItemName then
+            local _, _, id = GetSpellBookItemName(i, bookType)
+            name, spellID = (GetSpellBookItemName(i, bookType)), id
+            passive = IsPassiveSpell and IsPassiveSpell(i, bookType)
+        end
+        if name and spellID and not passive then list[#list + 1] = {name = name, spellID = spellID} end
+    end
+    table.sort(list, function(a, b) return a.name < b.name end)
+    return list
+end
+
+-- The pet bar slot holding a pet spell, by ID or by name (a command such as
+-- Attack sits there as a token naming a global).
+local function petBarSlotOf(spell)
+    if not GetPetActionInfo then return nil end
+    for slot = 1, NUM_PET_ACTION_SLOTS or 10 do
+        local name, _, isToken, _, _, _, spellID = GetPetActionInfo(slot)
+        if isToken then name = _G[name] end
+        if (spellID and spellID == spell.spellID) or (name and name == spell.name) then return slot end
+    end
+end
+
 -- Tab spell list for the Action block (restores the pre-#1914 Patron
 -- feature lost when the Macro Insertion Toolbar moved to GSE_MacroToolbar).
 -- Spell field: pick a spell (stores via the field's own handlers) or a
 -- variable. Macro commands box: insert the spell name / variable at the
 -- cursor; the box's OnTextChanged owns storage, nothing else is written.
-GSE.OnEditorSpellTab = function(widget, menuOwner, apply)
+GSE.OnEditorSpellTab = function(widget, menuOwner, apply, action)
     local editBox = widget and (widget.editBox or widget.editbox)
     if not editBox then return end
     editBox:SetScript("OnTabPressed", function()
         MenuUtil.CreateContextMenu(editBox, function(ownerRegion, rootDescription)
-            rootDescription:CreateTitle(L["Insert Spell"])
-            for _, v in ipairs(getPlayerSpells()) do
-                rootDescription:CreateButton(v, function() apply(v) end)
+            if actionTypeOf(action) == "pet" then
+                -- The pet's spellbook. On the pet bar it goes in as the slot
+                -- number (CastPetAction); off it, as its spell ID, which the
+                -- compiler casts as a spell (Larry, 2026-12-06).
+                rootDescription:CreateTitle(L["Pet Ability"])
+                for _, spell in ipairs(getPetSpells()) do
+                    local value = tostring(petBarSlotOf(spell) or spell.spellID)
+                    rootDescription:CreateButton(spell.name, function() apply(value) end)
+                end
+            else
+                rootDescription:CreateTitle(L["Insert Spell"])
+                for _, v in ipairs(getPlayerSpells()) do
+                    rootDescription:CreateButton(v, function() apply(v) end)
+                end
             end
             rootDescription:CreateTitle(L["Insert GSE Variable"])
             for k, _ in pairs(GSE.Store("variable")) do
@@ -501,19 +561,6 @@ local TAB_UNITS = {
 -- No "none" entry: a one-item flyout is clutter and the Clear action below
 -- already empties the field. An empty field means no unit attribute at all,
 -- which is what "none" was standing in for.
-
---- The Action block's Type, read LIVE from the action table so the menu
---- reflects the radio buttons as they are now, not as they were when the
---- block was drawn. Mirrors inferActionType in Editor.lua.
-local function actionTypeOf(action)
-    if type(action) ~= "table" then return "spell" end
-    if action.type and action.type ~= "" then return action.type end
-    if not GSE.isEmpty(action.toy) then return "toy" end
-    if not GSE.isEmpty(action.item) then return "item" end
-    if not GSE.isEmpty(action.pet) then return "pet" end
-    if not GSE.isEmpty(action.spell) then return "spell" end
-    return "macro"
-end
 
 -- Tab menu for the Action block's Unit Name field (Patron). Sibling of
 -- GSE.OnEditorSpellTab: same signature plus the action, same contract --
