@@ -967,6 +967,8 @@ GSE.GUI.UpdateMacroLimitState = UpdateMacroLimitState
 GSE.GUI.RefreshMacroLimitSaveState = RefreshMacroLimitSaveState
 GSE.GUI.ForwardMacroEditorMouseWheel = ForwardMacroEditorMouseWheel
 GSE.GUI.SetMacroCountText = SetMacroCountText
+-- Reached through GSE.GUI by the block drawing code, which is out of upvalues.
+GSE.GUI.QueueFitPush = QueueFitPush
 -- The "X/255" indicator must report the SAME length the over-limit trigger
 -- (UpdateMacroLimitState) and WoW itself enforce: the compiled body, after
 -- spell-name translation. Showing the raw typed length instead made the
@@ -6427,11 +6429,28 @@ function GSE.CreateEditor()
                 if variableLabel.SetJustifyH then variableLabel:SetJustifyH("LEFT") end
                 if variableLabel.SetJustifyV then variableLabel:SetJustifyV("MIDDLE") end
 
-                local booleanEditBox = UI:Create("EditBox")
-                booleanEditBox:SetWidth(250)
-                booleanEditBox:SetHeight(26)
-                if booleanEditBox.SetCompactNoLabel then booleanEditBox:SetCompactNoLabel(true) end
-                booleanEditBox:DisableButton(true)
+                -- One line by default, as before, in a box that can hold several:
+                -- a condition written over seven lines showed as "false" in the
+                -- one-line box, one line of it with nothing to say there was more.
+                -- This one shows the first line, as wide as the row has room for,
+                -- and the grip in its corner drags it taller, down to the last
+                -- line of the condition. Never remembered: every draw starts at
+                -- one line.
+                local IF_BOX_WIDTH, IF_BOX_HEIGHT = 250, 26
+                local booleanEditBox = UI:Create("MultiLineEditBox")
+                booleanEditBox:SetWidth(IF_BOX_WIDTH)
+                booleanEditBox:SetHeight(IF_BOX_HEIGHT)
+                booleanEditBox:SetFlowFillRemaining(true)
+                booleanEditBox:SetCompactResizable(true, nil, IF_BOX_HEIGHT, nil,
+                    IF_BOX_HEIGHT + 23 * 16) -- 24 rows, the Macro box's cap
+                booleanEditBox.resizeHeightOnly = true
+                -- A pooled box may come from Raw Edit with its colouring still on.
+                DisableMultilineEditorColoring(booleanEditBox)
+                booleanEditBox:SetCallback("OnUserResize", function(_, _, _, height, _, oldHeight)
+                    -- The row is a fixed height around the box, so it grows by what
+                    -- the box grows; the block and everything above re-lay out.
+                    GSE.GUI.QueueFitPush(booleanEditBox, (height or 0) - (oldHeight or height or 0))
+                end)
                 booleanEditBox:SetCallback(
                     "OnEnter",
                     function()
@@ -6442,10 +6461,13 @@ function GSE.CreateEditor()
                         )
                     end
                 )
+                -- The box now comes from the pool the Macro boxes use, so it gets
+                -- their guard: only typing stores (setTextQuietly, editIsStale).
+                booleanEditBox.gseOwner = action
                 if not GSE.isEmpty(action.Variable) then
-                    booleanEditBox:SetText(action.Variable)
+                    setTextQuietly(booleanEditBox, action.Variable)
                 else
-                    booleanEditBox:SetText("= true")
+                    setTextQuietly(booleanEditBox, "= true")
                     action.Variable = "= true"
                 end
                 booleanEditBox:SetCallback(
@@ -6457,14 +6479,16 @@ function GSE.CreateEditor()
 
                 booleanEditBox:SetCallback(
                     "OnTextChanged",
-                    function(sel, object, value)
+                    function(sel, object, value, userInput)
+                        -- A Tab-menu pick stores itself, below.
+                        if userInput == false or editIsStale(sel, action, value, userInput) then return end
                         editframe.Sequence.Versions[version].Actions[keyPath].Variable = value
                         action.Variable = value
                     end
                 )
                 if GSE.OnEditorBooleanTab then
                     GSE.OnEditorBooleanTab(booleanEditBox.editbox, editframe.frame, function(value)
-                        booleanEditBox:SetText(value)
+                        setTextQuietly(booleanEditBox, value)
                         editframe.Sequence.Versions[version].Actions[keyPath].Variable = value
                         action.Variable = value
                     end)
@@ -6472,6 +6496,15 @@ function GSE.CreateEditor()
                 linegroup1:AddChild(variableLabel)
                 linegroup1:AddChild(booleanEditBox)
                 finalizeToolbar()
+                if #keyPath > 1 then
+                    -- A nested block's Disable and Delete sit 24 px left of their
+                    -- place in the row; this keeps the filling box clear of them.
+                    local clearance = UI:Create("Label")
+                    clearance:SetWidth(24)
+                    clearance:SetHeight(1)
+                    clearance:SetFlowRightAlign(true)
+                    linegroup1:AddChild(clearance)
+                end
 
                 local trueKeyPath = GSE.CloneSequence(keyPath)
                 table.insert(trueKeyPath, 1)
@@ -7108,12 +7141,24 @@ function GSE.CreateEditor()
                     title = L["Discard Local Changes"],
                     message = L["Throw your changes away and go back to the author's version.  This cannot be undone."],
                     confirmText = L["Discard Local Changes"],
+                    stackButtons = true,
                     onConfirm = function()
                         local classid = editframe.ClassID or GSE.GetCurrentClassID()
                         if GSE.DiscardDeltaFork(classid, editframe.SequenceID) then
-                            editframe.Sequence = GSE.Library[classid][editframe.SequenceID]
                             editframe.ShowLocalChanges = false
+                            editframe.forkReport = nil
                             GSE.Print(L["Local changes discarded."])
+                            -- Open the author's version the way the tree opens any
+                            -- sequence: a fresh working copy, then the version node.
+                            -- Handing the Editor the Library's own table and redrawing
+                            -- in place errored twice over: that table is not set up
+                            -- for block paths, and the version on screen may have
+                            -- existed only in the local changes (the tree's handler
+                            -- leaves a version that is gone).
+                            GSE.GUILoadEditor(editframe, path:match("([^\001]+)$"))
+                            editframe.ManageTree()
+                            treeContainer:SelectByValue(path .. "\001" .. version)
+                            return
                         end
                         afterForkAction(true)
                     end,
@@ -7584,7 +7629,16 @@ function GSE.CreateEditor()
             if blockTop > viewTop + 1 then
                 target = current - (blockTop - viewTop)        -- off the top edge
             elseif blockBottom < viewBottom - 1 then
-                target = current - (blockBottom - viewBottom)  -- off the bottom edge
+                if blockTop - blockBottom <= viewTop - viewBottom then
+                    target = current - (blockBottom - viewBottom)  -- off the bottom edge
+                elseif blockTop <= viewBottom then
+                    target = current - (blockTop - viewTop)    -- too tall to fit, all below: show its top
+                else
+                    -- Too tall to fit, with its top showing (an If or a Loop
+                    -- holding many blocks). Showing its bottom edge threw the
+                    -- view to the end of the sequence on a click on the block.
+                    return
+                end
             else
                 return                                         -- fully visible: leave it
             end
