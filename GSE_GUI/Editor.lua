@@ -8622,7 +8622,6 @@ function GSE.CreateEditor()
                 editframe.pendingSaveName = nil
                 editframe:SetStatusText(seqName .. " " .. L["Saved"])
                 editframe.save = nil
-                editframe.LoadedSequence = GSE.CloneSequence(editframe.Sequence)
                 if GSE.GUI.ResetUndo then GSE.GUI.ResetUndo(editframe) end
                 C_Timer.After(
                     5,
@@ -8630,7 +8629,7 @@ function GSE.CreateEditor()
                         editframe:SetStatusText(editframe.statusText or ("GSE: " .. GSE.VersionString))
                     end
                 )
-            elseif not GSE.GUI.AdoptRemoteSequence(editframe) then
+            else
                 editframe:SetStatusText(
                     seqName .. " " .. L["modified in other window.  This view is now behind the current sequence."]
                 )
@@ -8642,7 +8641,6 @@ function GSE.CreateEditor()
             -- next change made in another window into "Saved".
             editframe.pendingSaveName = nil
             editframe.save = nil
-            editframe.LoadedSequence = GSE.CloneSequence(editframe.Sequence)
             editframe:SetStatusText(seqName .. " " .. L["Saved"])
             if GSE.GUI.ResetUndo then GSE.GUI.ResetUndo(editframe) end
             C_Timer.After(
@@ -9039,9 +9037,6 @@ function GSE.GUILoadEditor(editor, key, recordedstring)
     -- Fill in any missing action icons for THIS sequence only, now that it is
     -- decoded and before its blocks draw -- see the note in GSE.ShowSequences.
     hydrateSequenceIcons(sequence)
-    -- What was loaded, to tell later whether anything here is unsaved
-    -- (GSE.GUI.AdoptRemoteSequence).
-    editor.LoadedSequence = GSE.CloneSequence(sequence)
     if GSE.GUI.ResetUndo then GSE.GUI.ResetUndo(editor) end
 end
 

@@ -34,21 +34,18 @@ function GSE.RegisterAddon(name, version, sequencenames, sequencetable)
     if GSE.isEmpty(GSEOptions.AddInPacks) then
         GSEOptions.AddInPacks = {}
     end
-    -- A pack is imported the first time it is seen and when its version
-    -- changes. "First seen" used to be "no version stored", so a pack that
-    -- gives no version was first seen at every login and imported all its
-    -- sequences again each time (#2296).
-    local firstSeen = GSE.isEmpty(GSEOptions.AddInPacks[name])
-    if firstSeen then
+    if GSE.isEmpty(GSEOptions.AddInPacks[name]) then
         GSEOptions.AddInPacks[name] = {}
         GSEOptions.AddInPacks[name].Name = name
     end
 
-    local stored = GSEOptions.AddInPacks[name].Version
-    if firstSeen or (GSE.isEmpty(stored) and "" or stored) ~= (GSE.isEmpty(version) and "" or version) then
+    if GSE.isEmpty(GSEOptions.AddInPacks[name].Version) then
         updateflag = true
+        GSEOptions.AddInPacks[name].Version = version
+    elseif GSEOptions.AddInPacks[name].Version ~= version then
+        updateflag = true
+        GSEOptions.AddInPacks[name].Version = version
     end
-    GSEOptions.AddInPacks[name].Version = version
     GSE.AddInPacks[name].SequenceNames = sequencenames
     if sequencetable then
         GSE.AddInPacks[name].Sequences = sequencetable
