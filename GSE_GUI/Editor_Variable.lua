@@ -235,6 +235,7 @@ local function addSaveRow(editframe, container, draft, extra)
     buttonRow:AddChild(savebutton)
     if extra then buttonRow:AddChild(extra) end
     container:AddChild(buttonRow)
+    return buttonRow
 end
 
 -- The variable's Configuration page: what it is called, who wrote it, where
@@ -380,6 +381,24 @@ local function showVariable(editframe, name, container)
 
         GSE.GUI.CreateDependencyWindow(container, heading, rows, { hideAuthor = false, hideType = true })
     end
+end
+
+-- One hook per editor: while a variable's version page shows, its Variable
+-- box is refitted on the next frame of every window size change, as the
+-- Notes - Help box is.  editframe.variableFit is the page's own fitter,
+-- dropped when its box is released.
+local function fitVariableBoxOnResize(editframe)
+    if editframe.variableResizeHooked or not (editframe.frame and editframe.frame.HookScript) then return end
+    editframe.variableResizeHooked = true
+    local queued = false
+    editframe.frame:HookScript("OnSizeChanged", function()
+        if queued or not editframe.variableFit then return end
+        queued = true
+        C_Timer.After(0, function()
+            queued = false
+            if editframe.variableFit then editframe.variableFit() end
+        end)
+    end)
 end
 
 -- One version's page: its label, the events it runs on, its function, and a
@@ -559,12 +578,14 @@ local function showVariableVersion(editframe, name, container, index)
         end
     )
     IndentationLib.enable(valueEditBox.editBox, Statics.IndentationColorTable, 4)
+    local variableFit
     valueEditBox:SetCallback(
         "OnRelease",
         function(widget)
             if widget and widget.editBox and IndentationLib and IndentationLib.disable then
                 IndentationLib.disable(widget.editBox)
             end
+            if variableFit and editframe.variableFit == variableFit then editframe.variableFit = nil end
         end
     )
     container:AddChild(valueEditBox)
@@ -643,7 +664,33 @@ local function showVariableVersion(editframe, name, container, index)
     implementationOutputRow:AddChild(currentOutput)
     container:AddChild(implementationOutputRow)
 
-    addSaveRow(editframe, container, draft)
+    local saveRow = addSaveRow(editframe, container, draft)
+
+    -- The Variable box takes the room the page has left, so it grows and
+    -- shrinks with the window.  It never goes below its 11 lines; under that
+    -- the page scrolls as before.  Spare room is the gap from the Save row to
+    -- the bottom of the pane's content, less the pane's bottom padding; when
+    -- the content runs past the pane, the overflow is taken back off.
+    fitVariableBoxOnResize(editframe)
+    local minHeight = valueEditBox.height or valueEditBox.frame:GetHeight()
+    variableFit = function()
+        local content, view = container.content, container.scrollframe
+        if not (content and view and saveRow and saveRow.frame and container.DoLayout) then return end
+        container:DoLayout()
+        local last, bottom = saveRow.frame:GetBottom(), content:GetBottom()
+        if not (last and bottom) then return end
+        local overflow = math.max(0, content:GetHeight() - view:GetHeight())
+        local spare = last - bottom - (GSE.GUI.CONTENT_PADDING or 0) - overflow
+        local current = valueEditBox.height or valueEditBox.frame:GetHeight()
+        local wanted = math.max(minHeight, current + spare)
+        if math.abs(wanted - current) < 1 then return end
+        valueEditBox:SetHeight(wanted)
+        container:DoLayout()
+    end
+    editframe.variableFit = variableFit
+    C_Timer.After(0, function()
+        if editframe.variableFit == variableFit then variableFit() end
+    end)
     return index
 end
 
