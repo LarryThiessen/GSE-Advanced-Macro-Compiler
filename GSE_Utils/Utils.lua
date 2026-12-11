@@ -2554,6 +2554,16 @@ do
         if existingSequence and GSE.ButtonOverrideSequence then
             existingSequence = GSE.ButtonOverrideSequence(self:GetName())
         end
+        -- The assign menu is off in the gamepad UI. There, opening it on an
+        -- empty button taints Blizzard's gamepad focus code: once it closes,
+        -- SetPreferredGamepadInteractTarget is blocked, and keeps being
+        -- blocked (WoW Forever, 2026-12-11). The menu on a button showing a
+        -- sequence (Clear Override) does not, and stays. Back on once
+        -- Blizzard fixes it.
+        if not existingSequence and InputUtil and InputUtil.IsGamepadUIEnabled
+            and InputUtil.IsGamepadUIEnabled() then
+            return
+        end
         -- A GSE Action Bar button holding a spell, item or macro is not empty.
         if self.gseActionBarButton and GSE.ActionBarButtonHasAction and GSE.ActionBarButtonHasAction(self) then
             return
