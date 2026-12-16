@@ -238,13 +238,13 @@ describe("the Editor's Bugs page", function()
       setfenv(chunk, env)
       local hidden = chunk()
       assert.is_false(hidden())
-      env.GSEOptions = {}
+      env.GSE.GSEOptions = {}
       assert.is_false(hidden())
-      env.GSEOptions.HideBugsTab = true
+      env.GSE.GSEOptions.HideBugsTab = true
       assert.is_true(hidden())
       assert.truthy(editor:find('button:SetShown(not hidden and not (noBugs and key == "bugs"))', 1, true))
 
-      local options = readSource("GSE_Options/Options.lua")
+      local options = readSource("GSE/Options/Options.lua")
       local row = assert(options:find('"gseShowBugsTab"', 1, true))
       local before = options:sub(row - 500, row)
       assert.truthy(before:find("GSEOptions.HideBugsTab ~= true", 1, true))
