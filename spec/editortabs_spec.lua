@@ -261,27 +261,19 @@ describe("the Editor's tabs", function()
     local apply = assert(editor:match("\nfunction GSE%.GUI%.ApplyEditorTabsHidden%(editframe%)\n(.-)\nend\n"), "ApplyEditorTabsHidden not found")
     local options = {}
     local GSE = { GUI = {} }
-    local bugsFn = assert(editor:match("\nfunction GSE%.GUI%.BugsTabHidden%(%)\n(.-)\nend\n"), "BugsTabHidden not found")
     GSE.GUI.EditorTabsHidden = assert(compile("local GSE = ...\nreturn function()\n" .. hiddenFn .. "\nend"))({ GSEOptions = options })
-    GSE.GUI.BugsTabHidden = assert(compile("local GSE = ...\nreturn function()\n" .. bugsFn .. "\nend"))({ GSEOptions = options })
     local run = assert(compile("local GSE = ...\nreturn function(editframe)\n" .. apply .. "\nend"))(GSE)
     local shown, insets = {}, nil
     local w = { tabRoom = 36, tabButtons = {}, frame = { SetClampRectInsets = function(_, l, r) insets = { l, r } end } }
-    for _, key in ipairs({ "sequences", "bindings", "bugs" }) do
+    for _, key in ipairs({ "sequences", "bindings" }) do
       w.tabButtons[key] = { SetShown = function(_, on) shown[key] = on end }
     end
     run(w)
-    assert.are.same({ sequences = true, bindings = true, bugs = true }, shown, "never chosen: the tabs show")
+    assert.are.same({ sequences = true, bindings = true }, shown, "never chosen: the tabs show")
     assert.are.same({ 10, 36 }, insets)
-    -- The Bugs tab alone, by its own setting (Larry, 2026-12-01).
-    options.HideBugsTab = true
-    run(w)
-    assert.are.same({ sequences = true, bindings = true, bugs = false }, shown)
-    assert.are.same({ 10, 36 }, insets)
-    options.HideBugsTab = nil
     options.HideEditorTabs = true
     run(w)
-    assert.are.same({ sequences = false, bindings = false, bugs = false }, shown)
+    assert.are.same({ sequences = false, bindings = false }, shown)
     assert.are.same({ 10, 0 }, insets)
     assert.truthy(editor:find("    editframe.tabRoom = room\n    GSE.GUI.ApplyEditorTabsHidden(editframe)\nend\n", 1, true), "as the tabs are made")
     local options_lua = readSource("GSE/Options/Options.lua")
@@ -358,13 +350,12 @@ describe("the Editor's tabs", function()
     assert.is_nil(readSource("GSE_GUI/Editor_Macro.lua"):find("TreeShows", 1, true), "macros are not filtered")
   end)
 
-  it("has the seven tabs in order, each opening its own place", function()
+  it("has the six tabs in order, each opening its own place", function()
     local list = assert(editor:match("\nlocal function editorTabList%(%)\n(.-)\nend\n"), "editorTabList not found")
     local order = {}
     for key in list:gmatch('{ key = "(%a+)"') do order[#order + 1] = key end
     -- Under Macros (Larry, 2026-11-23); Bindings, not the guide alone (Timothy, 2026-11-24).
-    -- Bugs at the bottom (Larry, 2026-11-30).
-    assert.are.same({ "sequences", "import", "variables", "macros", "bindings", "options", "bugs" }, order)
+    assert.are.same({ "sequences", "import", "variables", "macros", "bindings", "options" }, order)
     assert.truthy(list:find('{ key = "bindings", icon = Statics.Icons.Keybindings, text = L["Bindings"],', 1, true))
     for _, call in ipairs({ "GSE.ShowSequences(editframe)", "GSE.ShowKeyBindings(editframe)",
       'GSE.GUI.OpenEditorPage(editframe, "import")', "GSE.ShowVariables(editframe)", "GSE.ShowMacros(editframe)",
@@ -806,7 +797,7 @@ describe("the Editor's tabs", function()
   end)
 
   it("draws the Native tab from the spellbook side tab's own sizes and art", function()
-    local make = assert(editor:match("\nlocal function newEditorTabButton%(parent, iconTexture, flat, inset, crop%)\n(.-)\nend\n"))
+    local make = assert(editor:match("\nlocal function newEditorTabButton%(parent, iconTexture, flat, inset%)\n(.-)\nend\n"))
     -- A click on a tab left the tree behind WoW's Options (Larry, 2026-12-01).
     assert.truthy(editor:find("        SetActiveEditor(editframe)\n        def.click(editframe)\n", 1, true),
       "a tab's click brings the window and its tree forward")
@@ -815,12 +806,6 @@ describe("the Editor's tabs", function()
     local list = assert(editor:match("\nlocal function editorTabList%(%)\n(.-)\nend\n"))
     assert.truthy(list:find("if GSE.OpenOptionsPanel() and wasOpen and panel.Raise then panel:Raise() end", 1, true))
     assert.is_nil(list:find("ownWindow", 1, true))
-    -- A picture with empty room around what it draws is cut to it (the Bugs
-    -- tab's bug was smaller than the other tabs' pictures; Larry, 2026-12-01).
-    assert.truthy(make:find("if crop then icon:SetTexCoord(crop[1], crop[2], crop[3], crop[4]) end", 1, true))
-    assert.truthy(editor:find("newEditorTabButton(editframe.frame, def.icon, flat, nil, def.crop)", 1, true))
-    assert.truthy(editor:find('key = "bugs", icon = Statics.Icons.Bugs, crop = Statics.Icons.BugsCrop,', 1, true))
-    assert.truthy(readSource("GSE/API/Statics.lua"):find("Statics.Icons.BugsCrop = { 0.16, 0.81, 0.16, 0.81 }", 1, true))
     assert.truthy(editor:find("local EDITOR_TAB_SIZE = 32 ", 1, true))
     assert.truthy(editor:find("local EDITOR_TAB_GAP = 12 ", 1, true), "closer than the spellbook's 17")
     assert.truthy(make:find('back:SetTexture("Interface\\\\SpellBook\\\\SpellBook-SkillLineTab")', 1, true))

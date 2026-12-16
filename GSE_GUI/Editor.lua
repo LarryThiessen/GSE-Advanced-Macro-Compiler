@@ -967,8 +967,6 @@ GSE.GUI.UpdateMacroLimitState = UpdateMacroLimitState
 GSE.GUI.RefreshMacroLimitSaveState = RefreshMacroLimitSaveState
 GSE.GUI.ForwardMacroEditorMouseWheel = ForwardMacroEditorMouseWheel
 GSE.GUI.SetMacroCountText = SetMacroCountText
--- Reached through GSE.GUI by the block drawing code, which is out of upvalues.
-GSE.GUI.QueueFitPush = QueueFitPush
 -- The "X/255" indicator must report the SAME length the over-limit trigger
 -- (UpdateMacroLimitState) and WoW itself enforce: the compiled body, after
 -- spell-name translation. Showing the raw typed length instead made the
@@ -2280,11 +2278,6 @@ function GSE.GUI.EditorTabsHidden()
     return GSE.GSEOptions ~= nil and GSE.GSEOptions.HideEditorTabs == true
 end
 
---- Whether the Bugs tab alone is turned off (Options > Tools & Diagnostics).
-function GSE.GUI.BugsTabHidden()
-    return GSE.GSEOptions ~= nil and GSE.GSEOptions.HideBugsTab == true
-end
-
 --- Whether the tree is whole -- every tab's part in it -- not cut down to
 --- the open tab: unless turned off (never chosen is whole), or the tabs
 --- are off and nothing could turn it.
@@ -2401,7 +2394,7 @@ local function editorPageRoom(editframe)
 end
 
 function GSE.GUI.OpenEditorPage(editframe, page)
-    if not (editframe and (page == "import" or page == "help" or page == "bugs")) then return end
+    if not (editframe and (page == "import" or page == "help")) then return end
     if page == "import" and GSE.GUI.EditorTabsHidden() then return GSE.ShowImport() end
     if editframe.editorPage == page and editframe.loaded then
         editframe:Show()
@@ -2416,7 +2409,8 @@ function GSE.GUI.OpenEditorPage(editframe, page)
     editframe.loaded = nil
     -- The sequence page's boxes went with it, and a page is built of the same
     -- reused ones: kept here, a resize sized the page's own boxes as the
-    -- sequence page's scroll area (the Bugs list grew to the pane's height).
+    -- sequence page's scroll area (the Import page's row of buttons was set
+    -- to the pane's height on every resize).
     editframe.scroller, editframe.baseContainer = nil, nil
     editframe.fitPage = nil
     -- Help is not where a reload comes back: the Editor does, where it was.
@@ -2428,9 +2422,6 @@ function GSE.GUI.OpenEditorPage(editframe, page)
         -- with the tabs off too.
         GSE.GUI.DrawKeybindGuide(container, { icon = Statics.Icons.Keybindings, text = L["Button Bindings"],
             click = function() GSE.ShowKeyBindings(editframe) end })
-    elseif page == "bugs" then
-        editframe:SetTitle("GSE: " .. L["Bugs"])
-        editframe.fitPage = GSE.GUI.DrawBugsPage(container, editorPageRoom(editframe))
     else
         editframe:SetTitle("GSE: " .. L["Import"])
         editframe.fitPage = GSE.GUI.DrawImportPage(container, editorPageRoom(editframe))
@@ -2449,7 +2440,7 @@ local function editorFor(existing)
 end
 
 -- The tabs, top to bottom. A tab with a tree is named for it (key); Import
--- and Bugs are pages; Options opens WoW's Options.
+-- is a page; Options opens WoW's Options.
 local function editorTabList()
     return {
         { key = "sequences", icon = Statics.Icons.Sequences, text = L["Editor"],
@@ -2471,25 +2462,19 @@ local function editorTabList()
                 local wasOpen = panel and panel.IsShown and panel:IsShown()
                 if GSE.OpenOptionsPanel() and wasOpen and panel.Raise then panel:Raise() end
             end },
-        -- GSE's own errors, each as a bug report to copy (Editor_Bugs.lua).
-        { key = "bugs", icon = Statics.Icons.Bugs, crop = Statics.Icons.BugsCrop, text = L["Bugs"],
-            click = function(editframe) GSE.GUI.OpenEditorPage(editframe, "bugs") end },
     }
 end
 
 -- A tab's button: an icon on the look the window has, lit while it is the
 -- open tab (SetTabChecked) or the mouse is on it. inset: how far in from the
 -- button's edges the icon sits, for one that should not fill it.
--- crop: the part of the picture to show (left, right, top, bottom, as
--- SetTexCoord takes them), for one with empty room around what it draws.
-local function newEditorTabButton(parent, iconTexture, flat, inset, crop)
+local function newEditorTabButton(parent, iconTexture, flat, inset)
     inset = inset or 0
     local tab = CreateFrame("Button", nil, parent, flat and "BackdropTemplate" or nil)
     tab:SetSize(EDITOR_TAB_SIZE, EDITOR_TAB_SIZE)
     tab:RegisterForClicks("LeftButtonUp")
     local icon = tab:CreateTexture(nil, "ARTWORK")
     icon:SetTexture(iconTexture)
-    if crop then icon:SetTexCoord(crop[1], crop[2], crop[3], crop[4]) end
     if flat then
         tab:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
         icon:SetPoint("TOPLEFT", 4 + inset, -4 - inset)
@@ -2531,7 +2516,7 @@ local function newEditorTabButton(parent, iconTexture, flat, inset, crop)
 end
 
 local function createEditorTab(editframe, index, def, flat)
-    local tab = newEditorTabButton(editframe.frame, def.icon, flat, nil, def.crop)
+    local tab = newEditorTabButton(editframe.frame, def.icon, flat)
     local step = EDITOR_TAB_SIZE + (flat and 4 or EDITOR_TAB_GAP)
     tab:SetPoint("TOPLEFT", editframe.frame, "TOPRIGHT", flat and 2 or 0, EDITOR_TAB_TOP - (index - 1) * step)
     tab:SetScript("OnEnter", function(self)
@@ -2634,18 +2619,13 @@ end
 function GSE.GUI.ApplyEditorTabsHidden(editframe)
     if not (editframe and editframe.tabButtons) then return end
     local hidden = GSE.GUI.EditorTabsHidden()
-    -- The Bugs tab has a setting of its own. It is the last tab: no gap.
-    local noBugs = GSE.GUI.BugsTabHidden()
-    for key, button in pairs(editframe.tabButtons) do
-        button:SetShown(not hidden and not (noBugs and key == "bugs"))
-    end
+    for _, button in pairs(editframe.tabButtons) do button:SetShown(not hidden) end
     editframe.frame:SetClampRectInsets(10, hidden and 0 or (editframe.tabRoom or 0), 0, 0)
 end
 
---- A setting changed (Show the Full Tree, Hide the Editor's Tabs, Show the
---- Bugs Tab): every editor's tabs show or hide, and its tree is built again,
---- whole or for its tab. An Import or Bugs page left open gives way to the
---- tree.
+--- Either setting changed (Show the Full Tree, Hide the Editor's Tabs): every
+--- editor's tabs show or hide, and its tree is built again, whole or for its
+--- tab. An Import page left open gives way to the tree.
 function GSE.GUI.RefreshEditorTabsHidden()
     for _, editframe in ipairs(GSE.GUI.editors or {}) do
         GSE.GUI.ApplyEditorTabsHidden(editframe)
@@ -6429,28 +6409,11 @@ function GSE.CreateEditor()
                 if variableLabel.SetJustifyH then variableLabel:SetJustifyH("LEFT") end
                 if variableLabel.SetJustifyV then variableLabel:SetJustifyV("MIDDLE") end
 
-                -- One line by default, as before, in a box that can hold several:
-                -- a condition written over seven lines showed as "false" in the
-                -- one-line box, one line of it with nothing to say there was more.
-                -- This one shows the first line, as wide as the row has room for,
-                -- and the grip in its corner drags it taller, down to the last
-                -- line of the condition. Never remembered: every draw starts at
-                -- one line.
-                local IF_BOX_WIDTH, IF_BOX_HEIGHT = 250, 26
-                local booleanEditBox = UI:Create("MultiLineEditBox")
-                booleanEditBox:SetWidth(IF_BOX_WIDTH)
-                booleanEditBox:SetHeight(IF_BOX_HEIGHT)
-                booleanEditBox:SetFlowFillRemaining(true)
-                booleanEditBox:SetCompactResizable(true, nil, IF_BOX_HEIGHT, nil,
-                    IF_BOX_HEIGHT + 23 * 16) -- 24 rows, the Macro box's cap
-                booleanEditBox.resizeHeightOnly = true
-                -- A pooled box may come from Raw Edit with its colouring still on.
-                DisableMultilineEditorColoring(booleanEditBox)
-                booleanEditBox:SetCallback("OnUserResize", function(_, _, _, height, _, oldHeight)
-                    -- The row is a fixed height around the box, so it grows by what
-                    -- the box grows; the block and everything above re-lay out.
-                    GSE.GUI.QueueFitPush(booleanEditBox, (height or 0) - (oldHeight or height or 0))
-                end)
+                local booleanEditBox = UI:Create("EditBox")
+                booleanEditBox:SetWidth(250)
+                booleanEditBox:SetHeight(26)
+                if booleanEditBox.SetCompactNoLabel then booleanEditBox:SetCompactNoLabel(true) end
+                booleanEditBox:DisableButton(true)
                 booleanEditBox:SetCallback(
                     "OnEnter",
                     function()
@@ -6461,13 +6424,10 @@ function GSE.CreateEditor()
                         )
                     end
                 )
-                -- The box now comes from the pool the Macro boxes use, so it gets
-                -- their guard: only typing stores (setTextQuietly, editIsStale).
-                booleanEditBox.gseOwner = action
                 if not GSE.isEmpty(action.Variable) then
-                    setTextQuietly(booleanEditBox, action.Variable)
+                    booleanEditBox:SetText(action.Variable)
                 else
-                    setTextQuietly(booleanEditBox, "= true")
+                    booleanEditBox:SetText("= true")
                     action.Variable = "= true"
                 end
                 booleanEditBox:SetCallback(
@@ -6479,16 +6439,14 @@ function GSE.CreateEditor()
 
                 booleanEditBox:SetCallback(
                     "OnTextChanged",
-                    function(sel, object, value, userInput)
-                        -- A Tab-menu pick stores itself, below.
-                        if userInput == false or editIsStale(sel, action, value, userInput) then return end
+                    function(sel, object, value)
                         editframe.Sequence.Versions[version].Actions[keyPath].Variable = value
                         action.Variable = value
                     end
                 )
                 if GSE.OnEditorBooleanTab then
                     GSE.OnEditorBooleanTab(booleanEditBox.editbox, editframe.frame, function(value)
-                        setTextQuietly(booleanEditBox, value)
+                        booleanEditBox:SetText(value)
                         editframe.Sequence.Versions[version].Actions[keyPath].Variable = value
                         action.Variable = value
                     end)
@@ -6496,15 +6454,6 @@ function GSE.CreateEditor()
                 linegroup1:AddChild(variableLabel)
                 linegroup1:AddChild(booleanEditBox)
                 finalizeToolbar()
-                if #keyPath > 1 then
-                    -- A nested block's Disable and Delete sit 24 px left of their
-                    -- place in the row; this keeps the filling box clear of them.
-                    local clearance = UI:Create("Label")
-                    clearance:SetWidth(24)
-                    clearance:SetHeight(1)
-                    clearance:SetFlowRightAlign(true)
-                    linegroup1:AddChild(clearance)
-                end
 
                 local trueKeyPath = GSE.CloneSequence(keyPath)
                 table.insert(trueKeyPath, 1)
@@ -8207,8 +8156,8 @@ function GSE.CreateEditor()
         end
     end)
 
-    -- A page with a fit of its own (Import, Bugs) sizes what it shows to the
-    -- pane's new height.
+    -- A page with a fit of its own (Import) sizes what it shows to the pane's
+    -- new height.
     local function fitEditorPage()
         if editframe.editorPage and editframe.fitPage then
             editframe.fitPage(editorPageRoom(editframe))

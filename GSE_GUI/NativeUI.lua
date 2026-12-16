@@ -2907,49 +2907,9 @@ local function createMultiLineEditBox()
     widget.scrollBarReserve = scrollBarReserve
     widget.labelHeight = labelHeight
 
-    -- Measures text in the edit box's own font, for the compact form: the height
-    -- of one row, and how wide and how tall a text is. Made once per frame; the
-    -- pool cannot strip a local.
-    -- Born with a font: the host-font pass walks every region, and a FontString
-    -- with none reports a junk size that SetFont then refuses with an error.
-    local meter = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-    meter:Hide()
-    local function rowMetrics()
-        local face, size, flags = editBox:GetFont()
-        if not face then return 14, 0 end
-        meter:SetFont(face, size or 14, flags or "")
-        local spacing = (editBox.GetSpacing and editBox:GetSpacing()) or 0
-        if meter.SetSpacing then meter:SetSpacing(spacing) end
-        meter:SetWordWrap(false)
-        meter:SetWidth(0)
-        meter:SetText("X")
-        local oneRow = meter:GetStringHeight() or 0
-        if oneRow <= 0 then oneRow = size or 14 end
-        return oneRow, spacing
-    end
-
-    local compactAnchored
     local function updateEditBoxSize(width, height)
         width = width or widget.width or safeWidth(frame, 300)
         height = height or widget.height or safeHeight(frame, 180)
-        if widget.compactResizable then
-            -- No label strip or scrollbar to leave room for, and no 40 px floor:
-            -- the slot can be one row tall. The view shows whole rows only, set
-            -- in the middle of the slot: a 26 px slot gave the text 22 px, a row
-            -- and a half of it, so the one-line default showed part of line two.
-            local oneRow, spacing = rowMetrics()
-            local avail = math.max(1, height - (verticalOffset * 2))
-            local rows = math.max(1, math.floor((avail + spacing) / (oneRow + spacing)))
-            local visible = math.min(avail, rows * oneRow + (rows - 1) * spacing)
-            local inset = verticalOffset + (avail - visible) / 2
-            compactAnchored = true
-            scrollFrame:ClearAllPoints()
-            scrollFrame:SetPoint("TOPLEFT", scrollBG, "TOPLEFT", leftOffset, -inset)
-            scrollFrame:SetPoint("BOTTOMRIGHT", scrollBG, "BOTTOMRIGHT", -rightOffset, inset)
-            editBox:SetWidth(math.max(40, width - leftOffset - rightOffset))
-            editBox:SetHeight(math.max(1, visible))
-            return
-        end
         editBox:SetWidth(math.max(40, width - scrollBarReserve - leftOffset - rightOffset - STYLE.padLarge))
         editBox:SetHeight(math.max(40, height - labelHeight - (verticalOffset * 3)))
     end
@@ -2969,30 +2929,11 @@ local function createMultiLineEditBox()
         "OnMouseWheel",
         function(self, delta)
             local range = self:GetVerticalScrollRange() or 0
-            if widget.compactResizable and range <= 0 then
-                -- Nothing to scroll in a one-line slot: the page gets the wheel,
-                -- as it did over the one-line box this stands in for.
-                local ancestor = frame:GetParent()
-                while ancestor do
-                    local onWheel = ancestor.HasScript and ancestor:HasScript("OnMouseWheel")
-                        and ancestor:GetScript("OnMouseWheel")
-                    if onWheel then
-                        onWheel(ancestor, delta)
-                        return
-                    end
-                    ancestor = ancestor:GetParent()
-                end
-                return
-            end
             local current = self:GetVerticalScroll() or 0
             local target = current - ((delta or 0) * SCROLL_STEP)
             self:SetVerticalScroll(math.min(math.max(target, 0), range))
         end
     )
-    -- Hover is reported only in the compact form, where the box stands in for a
-    -- one-line box that carried a tooltip.
-    editBox:SetScript("OnEnter", function() if widget.compactResizable then widget:Fire("OnEnter") end end)
-    editBox:SetScript("OnLeave", function() if widget.compactResizable then widget:Fire("OnLeave") end end)
 
     function widget:SetLabel(text)
         label:SetText(textValue(text))
@@ -3045,150 +2986,6 @@ local function createMultiLineEditBox()
         self.disabled = disabled
         editBox:EnableMouse(not disabled)
         editBox:SetTextColor(disabled and 0.5 or 1, disabled and 0.5 or 1, disabled and 0.5 or 1)
-    end
-
-    -- Compact, user-resizable form, for a slot that is one line by default (an
-    -- If block's condition): no label strip and no scrollbar, the box filling
-    -- the widget, and a grip in the bottom-right corner the user drags to see
-    -- more of a long text. Off unless SetCompactResizable(true) is called; the
-    -- pool puts the labelled layout back.
-    --   OnUserResizeStart()                         -- before the first move; set
-    --                                                  resizeMaxWidth/Height here
-    --   OnUserResize(width, height, oldW, oldH)     -- on every change of size
-    local grip = CreateFrame("Button", nil, frame)
-    grip:SetSize(12, 12)
-    grip:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
-    grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
-    grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
-    grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
-    grip:SetFrameLevel(frame:GetFrameLevel() + 10)
-    grip:Hide()
-    widget.resizeGrip = grip
-
-    local compactHidBar
-    local function applyCompact()
-        local compact = widget.compactResizable and true or false
-        scrollBG:ClearAllPoints()
-        if compact then
-            label:Hide()
-            scrollBG:SetPoint("TOPLEFT", 0, 0)
-            scrollBG:SetPoint("BOTTOMRIGHT", 0, 0)
-        else
-            label:Show()
-            scrollBG:SetPoint("TOPLEFT", 0, -(labelHeight + verticalOffset))
-            scrollBG:SetPoint("BOTTOMRIGHT", -scrollBarReserve, 0)
-            if compactAnchored then
-                compactAnchored = nil
-                scrollFrame:ClearAllPoints()
-                scrollFrame:SetPoint("TOPLEFT", scrollBG, "TOPLEFT", leftOffset, -verticalOffset)
-                scrollFrame:SetPoint("BOTTOMRIGHT", scrollBG, "BOTTOMRIGHT", -rightOffset, verticalOffset)
-            end
-        end
-        local bar = widget.scrollBar
-        if bar then
-            if compact then
-                compactHidBar = true
-                bar:Hide()
-            elseif compactHidBar then
-                compactHidBar = nil
-                bar:Show()
-            end
-        end
-        grip:SetShown(compact)
-        updateEditBoxSize()
-    end
-
-    -- The scroll template shows its bar again whenever the text's range changes.
-    if widget.scrollBar and widget.scrollBar.HookScript then
-        widget.scrollBar:HookScript("OnShow", function(self)
-            if widget.compactResizable then self:Hide() end
-        end)
-    end
-
-    -- With one row showing, typing has to bring the caret's line into view.
-    -- Only while focused: SetText parks the caret at the end, and an unfocused
-    -- box should keep showing its first line.
-    editBox:SetScript("OnCursorChanged", function(self, _, y, _, cursorHeight)
-        if not (widget.compactResizable and self:HasFocus()) then return end
-        local top = -(y or 0)
-        local bottom = top + (cursorHeight or 0)
-        local visible = scrollFrame:GetHeight() or 0
-        local scroll = scrollFrame:GetVerticalScroll() or 0
-        if top < scroll then
-            scrollFrame:SetVerticalScroll(math.max(0, top))
-        elseif bottom > scroll + visible then
-            scrollFrame:SetVerticalScroll(bottom - visible)
-        end
-    end)
-
-    local function stopGripDrag()
-        grip:SetScript("OnUpdate", nil)
-    end
-    grip:SetScript("OnMouseDown", function(_, button)
-        if button ~= "LeftButton" then return end
-        local scale = frame:GetEffectiveScale()
-        local startX, startY = GetCursorPosition()
-        local startW, startH = frame:GetWidth(), frame:GetHeight()
-        widget:Fire("OnUserResizeStart")
-        -- The box grows no bigger than its text: as wide as the longest line,
-        -- as tall as the rows the text takes at that width. Heights go a whole
-        -- row at a time, from the minimum (one row).
-        local text = editBox:GetText() or ""
-        local oneRow, spacing = rowMetrics()
-        local pitch = oneRow + spacing
-        local minW, minH = widget.resizeMinWidth or 40, widget.resizeMinHeight or 20
-        local longest = 0
-        for line in (text .. "\n"):gmatch("(.-)\n") do
-            meter:SetText(line)
-            longest = math.max(longest, meter:GetStringWidth() or 0)
-        end
-        local maxW = math.ceil(longest) + leftOffset + rightOffset + 4
-        if widget.resizeMaxWidth then maxW = math.min(maxW, widget.resizeMaxWidth) end
-        maxW = math.max(minW, maxW)
-        local rowsForW, rowsOfText
-        local function textRows(w)
-            if w ~= rowsForW then
-                meter:SetWordWrap(true)
-                meter:SetWidth(math.max(40, w - leftOffset - rightOffset))
-                meter:SetText(text ~= "" and text or "X")
-                local textHeight = meter:GetStringHeight() or oneRow
-                rowsForW, rowsOfText = w, math.max(1, math.floor((textHeight + spacing) / pitch + 0.5))
-            end
-            return rowsOfText
-        end
-        grip:SetScript("OnUpdate", function()
-            local x, y = GetCursorPosition()
-            -- resizeHeightOnly: the layout owns the width (a box that fills its
-            -- row), so the grip only makes it taller or shorter.
-            local w = widget.resizeHeightOnly and startW
-                or math.floor(math.max(minW, math.min(maxW, startW + (x - startX) / scale)) + 0.5)
-            local wanted = math.floor((startH + (startY - y) / scale - minH) / pitch + 0.5) + 1
-            local h = minH + (math.max(1, math.min(textRows(w), wanted)) - 1) * pitch
-            if widget.resizeMaxHeight then h = math.min(h, widget.resizeMaxHeight) end
-            h = math.floor(h + 0.5)
-            local oldW, oldH = widget.width or startW, widget.height or startH
-            if w == oldW and h == oldH then return end
-            widget:SetWidth(w)
-            widget:SetHeight(h)
-            widget:Fire("OnUserResize", w, h, oldW, oldH)
-        end)
-    end)
-    grip:SetScript("OnMouseUp", stopGripDrag)
-    grip:SetScript("OnHide", stopGripDrag)
-
-    function widget:SetCompactResizable(value, minWidth, minHeight, maxWidth, maxHeight)
-        self.compactResizable = value and true or false
-        self.resizeMinWidth, self.resizeMinHeight = minWidth, minHeight
-        self.resizeMaxWidth, self.resizeMaxHeight = maxWidth, maxHeight
-        applyCompact()
-    end
-
-    -- Pooled: compact mode moves the box by anchors and hides the label and the
-    -- scrollbar, none of which the field sweep can undo.
-    widget.__gseResetState = function()
-        stopGripDrag()
-        widget.compactResizable = nil
-        applyCompact()
     end
 
     if GSE.Skin and GSE.Skin.EditBox then GSE.Skin.EditBox(editBox) end

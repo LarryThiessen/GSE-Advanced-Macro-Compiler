@@ -34,12 +34,7 @@ function GSE.UnEscapeTableRecursive(tab)
         if type(v) == "table" then
             tab[k] = GSE.UnEscapeTableRecursive(v)
         elseif type(v) == "string" then
-            -- An If block's condition is Lua, not chat text: "{...}" in it is a
-            -- table, not a raid target icon. Stripped, "ipairs({1978, 13549})"
-            -- came back as "ipairs()" and the If always took its False branch.
-            if not (k == "Variable" and tab.Type == Statics.Actions.If) then
-                tab[k] = GSE.UnEscapeString(v)
-            end
+            tab[k] = GSE.UnEscapeString(v)
         end
     end
 
