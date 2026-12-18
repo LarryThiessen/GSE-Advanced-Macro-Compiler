@@ -306,6 +306,21 @@ describe("GSE3 button build", function()
       _G.TESTBUTTON = nil
       assert.is_false(build({spellStep(100)}).attrs.shiftpause)
     end)
+
+    it("re-stamps combatreset, so a changed reset choice does not wait for a reload", function()
+      local f = build({spellStep(100)}, true)
+      build({spellStep(100)}, false)
+      assert.is_false(f.attrs.combatreset)
+      build({spellStep(100)}, true)
+      assert.is_true(f.attrs.combatreset)
+    end)
+
+    it("takes a sequence turned to not reset out of the combat-exit reset", function()
+      build({spellStep(100)}, true)
+      GSE.UsedSequences = {TESTBUTTON = true}
+      build({spellStep(100)}, false)
+      assert.is_nil(GSE.UsedSequences.TESTBUTTON)
+    end)
   end)
 
   describe("the first step, transferred to the button directly", function()
